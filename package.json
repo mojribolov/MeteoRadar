@@ -10,7 +10,7 @@
     "web:build": "expo export --platform web",
     "preview": "node scripts/preview.cjs",
     "check": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
     "apk": "bash scripts/android.sh apk",
     "aab": "bash scripts/android.sh aab",
     "ios": "expo run:ios"

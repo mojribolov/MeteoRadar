@@ -32,7 +32,8 @@
         {
           "locationWhenInUsePermission": "MeteoRadar koristi lokaciju za odabir najbliže DHMZ postaje u Hrvatskoj."
         }
-      ]
+      ],
+      "./plugins/withWidgets.js"
     ],
     "icon": "./assets/icon.png"
   }

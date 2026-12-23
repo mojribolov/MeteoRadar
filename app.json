@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "MeteoRadar",
+    "slug": "meteoradar",
+    "scheme": "meteoradar",
+    "version": "0.1.0",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": false,
+    "orientation": "default",
+    "ios": {
+      "bundleIdentifier": "hr.rasodigital.meteoradar",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "hr.rasodigital.meteoradar",
+      "edgeToEdgeEnabled": true,
+      "versionCode": 1,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ]
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "MeteoRadar koristi lokaciju za odabir najbliže DHMZ postaje u Hrvatskoj."
+        }
+      ]
+    ],
+    "icon": "./assets/icon.png"
+  }
+}

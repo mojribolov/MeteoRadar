@@ -66,7 +66,7 @@ function Zoom({ uri, width }: { uri: string; width: number }) {
           width,
           height,
           overflow: 'hidden',
-          borderRadius: 14,
+          borderRadius: 0,
           ...(Platform.OS === 'web' ? { touchAction: 'none' as const } : {}),
         }}
       >
@@ -187,7 +187,7 @@ export function RadarView({ open }: { open?: () => void }) {
             s.center,
             {
               backgroundColor: c.raised,
-              borderRadius: 14,
+              borderRadius: 0,
               overflow: 'hidden',
               height: open ? 176 : undefined,
             },
@@ -204,17 +204,9 @@ export function RadarView({ open }: { open?: () => void }) {
             />
           )}
           {animated && (
-            <View
-              style={{
-                position: 'absolute',
-                top: 8,
-                right: 8,
-                backgroundColor: '#221e35cd',
-                borderRadius: 30,
-                padding: 9,
-              }}
-            >
-              <Maximize2 size={18} color="#fff" />
+            <View style={[s.row, {paddingVertical: 9}]}>
+              <Maximize2 size={16} color={c.purple} />
+              <T size={13} bold color={c.purple}>{hr ? 'Povećaj snimku' : 'Enlarge image'}</T>
             </View>
           )}
         </Pressable>

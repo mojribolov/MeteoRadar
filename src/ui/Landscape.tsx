@@ -126,14 +126,14 @@ export const Landscape = memo(function Landscape({
         preserveAspectRatio="none"
       >
         <Defs>
-          <LinearGradient id="sky" x1="0" x2="0" y1="0" y2="1">
-            <Stop stopColor={top} />
-            <Stop offset=".39" stopColor={mid} />
-            <Stop offset=".65" stopColor={base} />
+          <LinearGradient id="sky" x1="0%" x2="0%" y1="0%" y2="100%">
+            <Stop offset={0} stopColor={top} />
+            <Stop offset={0.39} stopColor={mid} />
+            <Stop offset={0.65} stopColor={base} />
             <Stop offset="1" stopColor={h1} />
           </LinearGradient>
           <RadialGradient id="glow">
-            <Stop stopColor={light} stopOpacity=".87" />
+            <Stop offset={0} stopColor={light} stopOpacity={0.87} />
             <Stop offset="1" stopColor={light} stopOpacity="0" />
           </RadialGradient>
         </Defs>
@@ -146,7 +146,7 @@ export const Landscape = memo(function Landscape({
               cy={12 + ((i * 73.9) % 140)}
               r={i % 3 === 0 ? 1.35 : 0.68}
               fill="#fff"
-              opacity=".8"
+              opacity={0.8}
             />
           ))}
         <Circle cx="398" cy="148" r="151" fill="url(#glow)" opacity={night ? 0.46 : 0.9} />
@@ -179,7 +179,7 @@ export const Landscape = memo(function Landscape({
         <Svg width="100%" height="100%" viewBox="0 0 510 320" preserveAspectRatio="none">
           <G opacity={clouds ? 0.64 : 0.23} fill={night ? '#8a81b8' : base}>
             <Path d="M259 144Q277 135 296 137Q311 128 335 132Q357 110 385 131Q403 129 413 136L450 141L383 144Z" />
-            <Path d="M380 107Q408 102 421 93Q438 72 466 88Q485 60 510 65V107Z" opacity=".8" />
+            <Path d="M380 107Q408 102 421 93Q438 72 466 88Q485 60 510 65V107Z" opacity={0.8} />
             <Path d="M38 85Q73 68 111 78Q127 56 158 72L183 82Z" />
             {clouds && (
               <Path d="M216 173 Q265 164 287 168 Q312 150 351 160 Q399 130 432 158 Q480 118 532 145 V174Z" />
@@ -201,10 +201,10 @@ export const Landscape = memo(function Landscape({
         preserveAspectRatio="none"
       >
         <Defs>
-          <LinearGradient id="shadow" x1="0" x2="1" y1="0" y2=".22">
-            <Stop stopColor="#241831" stopOpacity=".76" />
-            <Stop offset=".42" stopColor="#35213d" stopOpacity=".48" />
-            <Stop offset=".79" stopColor="#37213d" stopOpacity="0" />
+          <LinearGradient id="shadow" x1="0%" x2="100%" y1="0%" y2="22%">
+            <Stop offset={0} stopColor="#241831" stopOpacity={0.76} />
+            <Stop offset={0.42} stopColor="#35213d" stopOpacity={0.48} />
+            <Stop offset={0.79} stopColor="#37213d" stopOpacity="0" />
           </LinearGradient>
         </Defs>
         <Path
@@ -213,14 +213,14 @@ export const Landscape = memo(function Landscape({
         />
         <Path
           fill={h2}
-          opacity=".7"
+          opacity={0.7}
           d="M0 185Q60 170 124 200L210 179Q270 188 328 215 Q376 192 416 193 L474 176L510 182 V320H0Z"
         />
         <Path
           fill={h2}
           d="M0 210 L73 182 L109 184 145 171 201 201 233 207 270 226 322 232Q410 209 472 200L510 189V320H0Z"
         />
-        <Path fill={h3} opacity=".74" d="M0 166 Q87 192 156 206 Q215 218 324 263 L510 231V320H0Z" />
+        <Path fill={h3} opacity={0.74} d="M0 166 Q87 192 156 206 Q215 218 324 263 L510 231V320H0Z" />
         <Path fill={h3} d={treelines[0]} />
         <Path fill="#302346" d={treelines[1]} />
         <Path fill="#211935" d={treelines[2]} />
@@ -230,13 +230,13 @@ export const Landscape = memo(function Landscape({
               key={i}
               d={'M' + ((i * 71) % 510) + ' ' + ((i * 39) % 207) + 'l-4 9'}
               stroke="#e2deff"
-              strokeOpacity=".38"
+              strokeOpacity={0.38}
               strokeWidth="1.6"
             />
           ))}
         {k === 'snow' &&
           Array.from({ length: 54 }, (_, i) => (
-            <Circle key={i} cx={(i * 53) % 510} cy={(i * 59) % 275} r="2" fill="#fff" opacity=".7" />
+            <Circle key={i} cx={(i * 53) % 510} cy={(i * 59) % 275} r="2" fill="#fff" opacity={0.7} />
           ))}
         <Rect width="510" height="320" fill="url(#shadow)" />
       </Svg>

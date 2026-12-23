@@ -30,7 +30,7 @@ internal data class Alert(
     val from: Long, val until: Long
 )
 internal data class Data(
-    val measured: Long = 0L,
+    val published: Long,
     val stations: Map<String, Reading> = emptyMap(),
     val forecast: Map<String, Temperatures> = emptyMap(),
     val alerts: List<Alert> = emptyList()
@@ -56,7 +56,7 @@ private fun Element.param(key: String) =
 
 // All feeds use UTF-8. Reject entities and external DTDs before Android's DOM parser.
 // Network response size is capped separately. Never replace a good snapshot with an HTML error.
-internal fun parseFeed(feed: Feed, xml: String): Data {
+internal fun parseFeed(feed: Feed, xml: String, now: Long = System.currentTimeMillis()): Data {
     require(!xml.contains("<!DOCTYPE", true) && !xml.contains("<!ENTITY", true))
     val root = DocumentBuilderFactory.newInstance().apply {
         isExpandEntityReferences = false
@@ -67,33 +67,44 @@ internal fun parseFeed(feed: Feed, xml: String): Data {
             require(root.tagName == "Hrvatska")
             val date = root.value("Datum").trimEnd('.')
             val time = format("dd.MM.yyyy H").parse("$date ${root.value("Termin")}")!!.time
-            require(time <= System.currentTimeMillis() + 15 * MINUTE)
+            require(time <= now + 5 * MINUTE)
             val stations = root.nodes("Grad").associate { item ->
                 item.value("GradIme") to Reading(
                     item.value("Temp").real(-80.0, 65.0),
-                    item.value("Vlaga").toIntOrNull()?.takeIf { it in 1..100 },
+                    item.value("Vlaga").toIntOrNull()?.takeIf {
+                        it in 1..100 || (it == 0 && item.getAttribute("autom") != "1")
+                    },
                     item.value("VjetarBrzina").real(0.0, 150.0),
                     item.value("Vrijeme").takeUnless { it == "-" }.orEmpty()
                 )
             }
             require(stations.isNotEmpty() && "" !in stations && stations.values.any { it.temperature != null })
-            Data(measured = time, stations = stations)
+            Data(published = time, stations = stations)
         }
         Feed.CAP -> {
             require(root.tagName == "alert" && root.value("status") == "Actual")
-            require(root.value("msgType") in listOf("Alert", "Update", "Cancel"))
+            require(root.value("scope") == "Public" && root.value("msgType") in listOf("Alert", "Update", "Cancel"))
             val time = format("yyyy-MM-dd HH:mm:ssXXX")
             fun epoch(raw: String) = time.parse(raw.replace('T', ' '))!!.time
-            val alerts = if (root.value("msgType") == "Cancel") emptyList() else root.nodes("info").mapNotNull { item ->
-                val level = listOf("Moderate", "Severe", "Extreme").indexOf(item.value("severity"))
-                if (level < 0 || item.value("event").isBlank()) return@mapNotNull null
-                Alert(
-                    item.value("language").take(2), level, item.value("event"), item.value("areaDesc"),
-                    epoch(item.value("onset").ifEmpty { item.value("effective").ifEmpty { root.value("sent") } }),
-                    epoch(item.value("expires"))
-                )
-            }.sortedByDescending { it.level }
-            Data(alerts = alerts)
+            val sent = epoch(root.value("sent"))
+            require(sent <= now + 5 * MINUTE)
+            if (root.value("msgType") == "Cancel") return Data(published = sent)
+            val alerts = root.nodes("info").flatMap { item ->
+                val lang = item.value("language").take(2)
+                if (lang != "hr" && lang != "en") return@flatMap emptyList()
+                val event = item.value("event")
+                val level = listOf("Minor", "Moderate", "Severe", "Extreme").indexOf(item.value("severity"))
+                val from = epoch(item.value("onset").ifEmpty { item.value("effective").ifEmpty { root.value("sent") } })
+                val until = epoch(item.value("expires"))
+                require(event.isNotEmpty() && from < until)
+                item.nodes("area").map { area ->
+                    val name = area.value("areaDesc")
+                    require(name.isNotEmpty())
+                    Alert(lang, level, event, name, from, until)
+                }
+            }.sortedWith(compareByDescending<Alert> { it.level }.thenBy { it.from })
+            require(root.nodes("info").isEmpty() || alerts.isNotEmpty())
+            Data(published = sent, alerts = alerts)
         }
         Feed.RADAR -> error("Radar is a PNG")
         else -> {
@@ -109,7 +120,11 @@ internal fun parseFeed(feed: Feed, xml: String): Data {
                 if (day.matches(Regex("[0-9]{6}")) && low <= high) ranges["$key/$day"] = Temperatures(low, high)
             }
             require(ranges.isNotEmpty())
-            Data(forecast = ranges)
+            val issueDate = root.value("datatime")
+            require(issueDate.matches(Regex("[0-9]{6}")))
+            val issued = format("ddMMyyyy").parse(issueDate.take(4) + "20" + issueDate.takeLast(2))!!.time
+            require(issued <= now + 5 * MINUTE)
+            Data(published = issued, forecast = ranges)
         }
     }
 }

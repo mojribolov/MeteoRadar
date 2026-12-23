@@ -86,10 +86,10 @@ internal class WidgetRenderer(
         }
 
         if (kind.weather) {
-            val measured = current?.measured ?: 0L
+            val measured = current?.published ?: 0L
             val note = when {
                 reading == null -> missing
-                now - measured !in -15 * MINUTE..120 * MINUTE -> stale
+                now - measured !in -5 * MINUTE..120 * MINUTE -> stale
                 !online -> offline
                 Feed.CURRENT in failed -> saved
                 else -> ""
@@ -140,7 +140,9 @@ internal class WidgetRenderer(
                     val key = if (n < 2) region else broad
                     val range = if (region.isNotEmpty()) data[feed]?.forecast?.get("$key/${dayKey.format(day)}") else null
                     val fetched = context.cache().getLong("$feed.fetched", 0L)
-                    if (range != null && (now - fetched !in 0L..360 * MINUTE || feed in failed)) old = true
+                    val issued = data[feed]?.published ?: 0L
+                    val issuedToday = dayKey.format(Date(issued)) == dayKey.format(Date(now))
+                    if (range != null && (!issuedToday || now - fetched !in 0L..720 * MINUTE || feed in failed)) old = true
                     if (kind.days) {
                         val dayLabel = when (n) {
                             0 -> t("Danas", "Today")
@@ -159,15 +161,16 @@ internal class WidgetRenderer(
         }
 
         if (kind == Kind.OVERVIEW) {
-            val expires = context.cache().getLong("CAP.fetched", 0L) + 60 * MINUTE
+            val lastCap = context.cache().getLong("CAP.fetched", 0L)
             val cap = data[Feed.CAP]
             val tomorrow = format("ddMMyy").parse(dayKey.format(localDate(1, now)))!!.time
-            val alerts = cap?.alerts.orEmpty().filter {
-                it.language == t("hr", "en") && it.until > now && it.from < tomorrow
-            }
+            val allAlerts = cap?.alerts.orEmpty().filter { it.until > now && it.from < tomorrow }
+            val alerts = allAlerts.filter { it.language == t("hr", "en") }.ifEmpty { allAlerts }
             val headline = when {
                 cap == null -> t("Upozorenja za HR nedostupna", "Croatia alerts unavailable")
-                now > expires -> t("Upozorenja za HR zastarjela", "Croatia alerts out of date")
+                now - lastCap !in 0L..30 * MINUTE || now - cap.published !in -5 * MINUTE..2880 * MINUTE ||
+                    (alerts.isEmpty() && dayKey.format(Date(cap.published)) != dayKey.format(Date(now))) ->
+                    t("Upozorenja za HR zastarjela", "Croatia alerts out of date")
                 alerts.isEmpty() -> t("HR · Provjeri upozorenja", "HR · Check alerts")
                 else -> {
                     val alert = alerts.first()

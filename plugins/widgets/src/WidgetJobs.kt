@@ -210,45 +210,55 @@ class WidgetJob(c: Context, params: WorkerParameters) : Worker(c, params) {
         val manual = inputData.getBoolean("manual", false)
         val records = mutableMapOf<Feed, Data>()
         val failed = mutableSetOf<Feed>()
-        var frame: RadarFrame? = null
+        var frame = if (Feed.RADAR in feeds) readRadar(radarFile) else null
+        for (feed in feeds.filterNot { it == Feed.RADAR }) {
+            val saved = cache.getString(feed.name, null) ?: continue
+            runCatching { parseFeed(feed, saved) }.getOrNull()?.let { records[feed] = it }
+        }
+        fun display() {
+            val renderer = WidgetRenderer(c, records, frame, connected, failed)
+            widgets.forEach { (id, kind) ->
+                try {
+                    renderer.render(id, kind)
+                } catch (e: Exception) {
+                    Log.e("MeteoRadar", "Widget $kind", e)
+                }
+            }
+        }
+        // Configure, resize and offline changes must not wait on a remote server.
+        display()
+        if (!connected) return@synchronized Result.success()
+        var attempted = false
         for (feed in feeds) {
             if (isStopped) return@synchronized Result.failure()
             val ttl = if (manual && feed == Feed.RADAR) 1L else feed.ttl
             val last = cache.getLong("$feed.fetched", 0L)
             val dayChanged = format("ddMMyy").format(java.util.Date(now)) != format("ddMMyy").format(java.util.Date(last))
-            if (connected && (now - last !in 0 until ttl * MINUTE || dayChanged)) {
+            val loaded = if (feed == Feed.RADAR) frame != null else records.containsKey(feed)
+            if (!loaded || now - last !in 0L until ttl * MINUTE || dayChanged) {
+                attempted = true
                 try {
                     val item = download(feed)
                     val editor = cache.edit()
                     if (feed == Feed.RADAR) {
+                        require(item.modified <= now + 5 * MINUTE)
+                        require(item.modified <= 0L || item.modified >= (frame?.modified ?: 0L))
                         frame = saveRadar(radarFile, item, now)
                     } else {
                         val xml = String(item.body, Charsets.UTF_8)
-                        records[feed] = parseFeed(feed, xml)
+                        val fresh = parseFeed(feed, xml)
+                        require(fresh.published >= (records[feed]?.published ?: 0L))
+                        records[feed] = fresh
                         editor.putString(feed.name, xml)
                     }
                     editor.putLong("$feed.fetched", now).apply()
-                    continue
                 } catch (e: Exception) {
                     Log.w("MeteoRadar", "$feed: ${e.javaClass.simpleName}")
                     failed += feed
                 }
             }
-            if (feed == Feed.RADAR) {
-                frame = readRadar(radarFile)
-            } else {
-                val saved = cache.getString(feed.name, null) ?: continue
-                runCatching { parseFeed(feed, saved) }.getOrNull()?.let { records[feed] = it }
-            }
         }
-        val renderer = WidgetRenderer(c, records, frame, connected, failed)
-        widgets.forEach { (id, kind) ->
-            try {
-                renderer.render(id, kind)
-            } catch (e: Exception) {
-                Log.e("MeteoRadar", "Widget $kind", e)
-            }
-        }
+        if (attempted) display()
         Result.success()
     }
 }

@@ -1,0 +1,26 @@
+{
+  "Zagreb": ["Zagreb-Maksimir", "Zagreb-Grič", "Zagreb-aerodrom"],
+  "sredisnja": [
+    "Krapina", "Varaždin", "Štrigova", "Križevci", "RC Bilogora", "Bjelovar",
+    "Sisak", "Hrvatska Kostajnica", "Karlovac", "Bosiljevo", "RC Puntijarka"
+  ],
+  "istocna": [
+    "Virovitica", "Daruvar", "RC Gorice (kod Nove Gradiške)", "Požega", "Kutjevo",
+    "Slavonski Brod", "RC Osijek-Čepin", "Osijek-aerodrom", "Vukovar-Grabovo", "RC Gradište (kod Županje)"
+  ],
+  "gorska": [
+    "Ogulin", "Plaški", "NP Plitvička jezera", "Otočac", "Ličko Lešće", "Gospić",
+    "Crni Lug - NP Risnjak", "Parg-Čabar", "Zavižan"
+  ],
+  "unutrasnjost Dalmacije": ["Knin", "Rašćane"],
+  "sjeverni Jadran": [
+    "Pazin", "Pula-aerodrom", "Porer - svjetionik", "Monte Kope",
+    "Sv. Ivan na pučini - svjetionik", "Opatija", "Rijeka", "Rijeka-aerodrom",
+    "Malinska", "Crikvenica", "Senj", "Rab", "Mali Lošinj - Ćunski", "Mali Lošinj"
+  ],
+  "srednji Jadran": [
+    "Zadar", "Zadar-aerodrom", "Šibenik", "Split-Marjan", "Split-aerodrom",
+    "Makarska", "Živogošće", "Hvar", "Komiža"
+  ],
+  "juzni Jadran": ["Ploče", "Dubrovnik", "Dubrovnik-aerodrom", "Prevlaka", "Lastovo", "Palagruža"]
+}

@@ -243,10 +243,14 @@ function Shell() {
         ? hr
           ? 'Nema hrvatske postaje unutar 100 km. Odaberi grad ručno.'
           : 'No Croatian station within 100 km. Select a city manually.'
-        : error === 'network' || !online || (torn && data?.cached)
-          ? hr
-            ? 'Nema veze s izvorom. Prikazani su samo spremljeni podaci.'
-            : 'Source unreachable. Only saved data is shown.'
+        : error === 'network' || !online || (torn && data?.cached && !loading)
+          ? !data?.stations.length
+            ? hr
+              ? 'Nema veze s izvorom. Za prvo preuzimanje potreban je internet.'
+              : 'Source unreachable. The first download requires internet access.'
+            : hr
+              ? 'Nema veze s izvorom. Prikazani su samo spremljeni podaci.'
+              : 'Source unreachable. Only saved data is shown.'
           : torn && !loading
             ? hr
               ? 'Dio podataka nije osvježen. Provjeri izvore u postavkama.'

@@ -23,6 +23,7 @@ export type FeedData = {
   forecasts?: Day[];
   alerts?: Warning[];
   sent?: number;
+  issued?: string;
 };
 
 const parser = new XMLParser({
@@ -68,8 +69,11 @@ function observations(root: Row, eu: boolean): FeedData {
     stations.push({
       name, eu, at, stale: false,
       lat: number(city.Lat, -90, 90), lon: number(city.Lon, -180, 180),
-      temp: number(d.Temp, -95, 65), humidity: number(d.Vlaga, 0, 100),
+      temp: number(d.Temp, -95, 65),
+      // A reported zero on an automatic site is suspect. Never substitute an estimate.
+      humidity: number(d.Vlaga, city['@autom'] === '1' ? 1 : 0, 100),
       pressure: number(str(d.Tlak).replace(/\*$/, ''), 300, 1150),
+      pressureAtStation: str(d.Tlak).endsWith('*'),
       wind: number(d.VjetarBrzina, 0, 150), direction: field(d.VjetarSmjer),
       condition: field(d.Vrijeme),
     });
@@ -135,7 +139,8 @@ function forecast(root: Row): FeedData {
     });
   }
   if (!forecasts.length) throw Error('No valid forecasts');
-  return { forecasts };
+  const issued = root.metadata && str(row(root.metadata).datatime);
+  return { forecasts, issued: issued ? forecastDate(String(issued)) : undefined };
 }
 
 function capTime(value: unknown) {

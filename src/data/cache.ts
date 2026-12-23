@@ -48,6 +48,7 @@ export function weatherClient(storage: Persistence, web: boolean, request: typeo
       const parsed = parseFeed(id, xml);
       const prior = store[id];
       if ((parsed.stations?.[0].at ?? 0) < (prior?.stations?.[0].at ?? 0)
+          || (parsed.issued ?? '') < (prior?.issued ?? '')
           || (parsed.sent ?? 0) < (prior?.sent ?? 0)) throw Error('Older feed');
       const fetched = Date.now();
       store[id] = { ...parsed, fetched };

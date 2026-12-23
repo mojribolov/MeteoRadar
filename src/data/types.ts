@@ -14,6 +14,7 @@ export interface Station {
   condition?: string;
   humidity?: number;
   pressure?: number;
+  pressureAtStation?: boolean;
   /** m/s */
   wind?: number;
   direction?: string;

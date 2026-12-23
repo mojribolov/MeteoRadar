@@ -24,9 +24,10 @@ export function snapshot(store: DataStore, failed: string[], cached: boolean, no
   const forecasts: Day[] = [];
   for (const source of [store.today, store.tomorrow, store.outlook]) {
     if (!source?.forecasts) continue;
+    const stale = old(source.fetched, 12) || Boolean(source.issued && source.issued < date);
     for (const f of source.forecasts) {
       // Expired forecasts must not be relabelled "today" after midnight.
-      if (f.date >= date) forecasts.push({ ...f, stale: old(source.fetched, 12) });
+      if (f.date >= date) forecasts.push({ ...f, stale });
     }
   }
   const cap = store.alerts;
@@ -69,9 +70,9 @@ export function forecastFor(data: Weather, station: Station, lang: Language): Da
 export function warningsFor(data: Weather, lang: Language, now = Date.now()) {
   const active = data.alerts.filter(a => a.expires > now);
   const local = active.filter(a => a.language === lang);
-  const rank = ['Extreme', 'Severe', 'Moderate', 'Minor'];
+  const rank = (s: string) => ['Minor', 'Moderate', 'Severe', 'Extreme'].indexOf(s);
   return (local.length ? local : active).sort((a, b) =>
-    rank.indexOf(a.severity) - rank.indexOf(b.severity) || a.onset - b.onset);
+    rank(b.severity) - rank(a.severity) || a.onset - b.onset);
 }
 
 export function nearestStation(stations: Station[], lat: number, lon: number): Station | undefined {

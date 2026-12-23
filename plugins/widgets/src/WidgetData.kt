@@ -1,0 +1,115 @@
+package hr.rasodigital.meteoradar.widgets
+
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
+
+internal const val MINUTE = 60000L
+internal fun format(pattern: String, locale: Locale = Locale.US) =
+    SimpleDateFormat(pattern, locale).apply {
+        isLenient = false
+        timeZone = TimeZone.getTimeZone("Europe/Zagreb")
+    }
+
+internal fun localDate(days: Int = 0, now: Long = System.currentTimeMillis()): Date =
+    Calendar.getInstance(TimeZone.getTimeZone("Europe/Zagreb")).apply {
+        timeInMillis = now
+        add(Calendar.DAY_OF_MONTH, days)
+    }.time
+
+internal data class Reading(
+    val temperature: Double?, val humidity: Int?, val wind: Double?, val condition: String
+)
+internal data class Temperatures(val low: Double, val high: Double)
+internal data class Alert(
+    val language: String, val level: Int, val event: String, val area: String,
+    val from: Long, val until: Long
+)
+internal data class Data(
+    val measured: Long = 0L,
+    val stations: Map<String, Reading> = emptyMap(),
+    val forecast: Map<String, Temperatures> = emptyMap(),
+    val alerts: List<Alert> = emptyList()
+)
+
+internal enum class Feed(val url: String, val ttl: Long) {
+    CURRENT("https://vrijeme.hr/hrvatska_n.xml", 25),
+    TODAY("https://prognoza.hr/prognoza_danas.xml", 90),
+    TOMORROW("https://prognoza.hr/prognoza_sutra.xml", 90),
+    OUTLOOK("https://prognoza.hr/prognoza_izgledi.xml", 90),
+    CAP("https://meteo.hr/upozorenja/cap_hr_today.xml", 15),
+    RADAR("https://vrijeme.hr/kompozit-stat.png", 13)
+}
+
+private fun Element.nodes(name: String): List<Element> {
+    val nodes = getElementsByTagName(name)
+    return (0 until nodes.length).map { nodes.item(it) as Element }
+}
+private fun Element.value(name: String) = nodes(name).firstOrNull()?.textContent?.trim().orEmpty()
+private fun String.real(low: Double, high: Double) = trim().toDoubleOrNull()?.takeIf { it in low..high }
+private fun Element.param(key: String) =
+    nodes("param").firstOrNull { it.getAttribute("name") == key }?.getAttribute("value")?.trim().orEmpty()
+
+// All feeds use UTF-8. Reject entities and external DTDs before Android's DOM parser.
+// Network response size is capped separately. Never replace a good snapshot with an HTML error.
+internal fun parseFeed(feed: Feed, xml: String): Data {
+    require(!xml.contains("<!DOCTYPE", true) && !xml.contains("<!ENTITY", true))
+    val root = DocumentBuilderFactory.newInstance().apply {
+        isExpandEntityReferences = false
+        isValidating = false
+    }.newDocumentBuilder().parse(xml.byteInputStream()).documentElement
+    return when (feed) {
+        Feed.CURRENT -> {
+            require(root.tagName == "Hrvatska")
+            val date = root.value("Datum").trimEnd('.')
+            val time = format("dd.MM.yyyy H").parse("$date ${root.value("Termin")}")!!.time
+            require(time <= System.currentTimeMillis() + 15 * MINUTE)
+            val stations = root.nodes("Grad").associate { item ->
+                item.value("GradIme") to Reading(
+                    item.value("Temp").real(-80.0, 65.0),
+                    item.value("Vlaga").toIntOrNull()?.takeIf { it in 1..100 },
+                    item.value("VjetarBrzina").real(0.0, 150.0),
+                    item.value("Vrijeme").takeUnless { it == "-" }.orEmpty()
+                )
+            }
+            require(stations.isNotEmpty() && "" !in stations && stations.values.any { it.temperature != null })
+            Data(measured = time, stations = stations)
+        }
+        Feed.CAP -> {
+            require(root.tagName == "alert" && root.value("status") == "Actual")
+            require(root.value("msgType") in listOf("Alert", "Update", "Cancel"))
+            val time = format("yyyy-MM-dd HH:mm:ssXXX")
+            fun epoch(raw: String) = time.parse(raw.replace('T', ' '))!!.time
+            val alerts = if (root.value("msgType") == "Cancel") emptyList() else root.nodes("info").mapNotNull { item ->
+                val level = listOf("Moderate", "Severe", "Extreme").indexOf(item.value("severity"))
+                if (level < 0 || item.value("event").isBlank()) return@mapNotNull null
+                Alert(
+                    item.value("language").take(2), level, item.value("event"), item.value("areaDesc"),
+                    epoch(item.value("onset").ifEmpty { item.value("effective").ifEmpty { root.value("sent") } }),
+                    epoch(item.value("expires"))
+                )
+            }.sortedByDescending { it.level }
+            Data(alerts = alerts)
+        }
+        Feed.RADAR -> error("Radar is a PNG")
+        else -> {
+            require(root.tagName == "VW")
+            val section = root.nodes("section").first()
+            val commonDate = if (feed == Feed.OUTLOOK) "" else section.param("datum")
+            val ranges = mutableMapOf<String, Temperatures>()
+            for (item in section.nodes("station")) {
+                val key = item.getAttribute("name").removePrefix("hr.izgledi:").trimEnd { it.isDigit() }
+                val day = item.param("datum").ifEmpty { commonDate }
+                val low = item.param("Tmn").real(-80.0, 65.0) ?: continue
+                val high = item.param("Tmx").real(-80.0, 65.0) ?: continue
+                if (day.matches(Regex("[0-9]{6}")) && low <= high) ranges["$key/$day"] = Temperatures(low, high)
+            }
+            require(ranges.isNotEmpty())
+            Data(forecast = ranges)
+        }
+    }
+}

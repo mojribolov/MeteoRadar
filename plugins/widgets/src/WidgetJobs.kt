@@ -1,0 +1,254 @@
+package hr.rasodigital.meteoradar.widgets
+
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Bundle
+import android.util.AtomicFile
+import android.util.Log
+import android.widget.Toast
+import androidx.work.Data as JobData
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
+import androidx.work.PeriodicWorkRequest
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+import hr.rasodigital.meteoradar.R
+
+internal const val REFRESH = "hr.rasodigital.meteoradar.widgets.REFRESH"
+internal const val DEFAULT_STATION = "Zagreb-Maksimir"
+internal fun Context.prefs() = getSharedPreferences("widget_config", Context.MODE_PRIVATE)
+internal fun Context.cache() = getSharedPreferences("widget_data", Context.MODE_PRIVATE)
+
+internal enum class Kind(val provider: Class<out WidgetSource>, val layout: Int) {
+    SMALL(SmallProvider::class.java, R.layout.mr_small),
+    CLOCK(ClockProvider::class.java, R.layout.mr_clock),
+    DETAILS(DetailsProvider::class.java, R.layout.mr_details),
+    OVERVIEW(OverviewProvider::class.java, R.layout.mr_overview),
+    RADAR(RadarProvider::class.java, R.layout.mr_radar);
+
+    val radar get() = this == RADAR || this == OVERVIEW
+    val weather get() = this != RADAR
+    val days get() = this == DETAILS || this == OVERVIEW
+}
+
+internal fun Context.regions(): Map<String, String> {
+    val areas = JSONObject(resources.openRawResource(R.raw.mr_regions).bufferedReader().use { it.readText() })
+    val out = mutableMapOf<String, String>()
+    for (name in areas.keys()) {
+        val stations = areas.getJSONArray(name)
+        for (i in 0 until stations.length()) out[stations.getString(i)] = name
+    }
+    return out
+}
+
+internal fun Context.installed(): Map<Int, Kind> {
+    val manager = AppWidgetManager.getInstance(this)
+    return Kind.entries.flatMap { kind ->
+        manager.getAppWidgetIds(ComponentName(this, kind.provider)).map { id -> id to kind }
+    }.toMap()
+}
+
+internal fun schedule(c: Context, manual: Boolean = false) {
+    val manager = WorkManager.getInstance(c)
+    val ids = c.installed()
+    if (ids.isEmpty()) {
+        manager.cancelUniqueWork("meteo.periodic")
+        manager.cancelUniqueWork("meteo.now")
+        return
+    }
+    val minutes = if (ids.values.any { it.radar }) 15L else 30L
+    val periodic = PeriodicWorkRequest.Builder(WidgetJob::class.java, minutes, TimeUnit.MINUTES)
+        .setInitialDelay(minutes, TimeUnit.MINUTES).build()
+    manager.enqueueUniquePeriodicWork("meteo.periodic", ExistingPeriodicWorkPolicy.UPDATE, periodic)
+    val once = OneTimeWorkRequest.Builder(WidgetJob::class.java)
+        .setInputData(JobData.Builder().putBoolean("manual", manual).build()).build()
+    manager.enqueueUniqueWork("meteo.now", ExistingWorkPolicy.APPEND_OR_REPLACE, once)
+}
+
+open class WidgetSource : AppWidgetProvider() {
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) = schedule(c)
+    override fun onDisabled(c: Context) = schedule(c)
+    override fun onAppWidgetOptionsChanged(c: Context, manager: AppWidgetManager, id: Int, options: Bundle) = schedule(c)
+    override fun onDeleted(c: Context, ids: IntArray) {
+        val prefs = c.prefs()
+        val editor = prefs.edit()
+        for (id in ids) prefs.all.keys.filter { it.startsWith("$id.") }.forEach { editor.remove(it) }
+        editor.apply()
+    }
+
+    override fun onReceive(c: Context, intent: Intent) {
+        if (intent.action != REFRESH) {
+            super.onReceive(c, intent)
+            return
+        }
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (id !in c.installed()) return
+        val english = c.prefs().getBoolean("$id.en", false)
+        val message = if (c.online()) {
+            if (english) "Checking DHMZ radar…" else "Provjeravam radar DHMZ-a…"
+        } else {
+            if (english) "Offline · saved image" else "Bez veze · spremljena slika"
+        }
+        Toast.makeText(c, message, Toast.LENGTH_SHORT).show()
+        schedule(c, manual = true)
+    }
+}
+
+class SmallProvider : WidgetSource()
+class ClockProvider : WidgetSource()
+class DetailsProvider : WidgetSource()
+class OverviewProvider : WidgetSource()
+class RadarProvider : WidgetSource()
+
+private fun Context.online(): Boolean {
+    val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    return cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+}
+
+internal data class RadarFrame(val bitmap: Bitmap, val modified: Long, val fetched: Long)
+private data class Download(val body: ByteArray, val modified: Long)
+
+private fun download(feed: Feed): Download {
+    val conn = URL(feed.url).openConnection() as HttpURLConnection
+    try {
+        conn.connectTimeout = 6500
+        conn.readTimeout = 8000
+        conn.useCaches = false
+        conn.setRequestProperty("User-Agent", "MeteoRadar/0.1 (Android widget)")
+        require(conn.responseCode == 200)
+        val max = if (feed == Feed.RADAR) 2_000_000 else 512_000
+        val bytes = ByteArrayOutputStream()
+        conn.inputStream.use { input ->
+            val chunk = ByteArray(8192)
+            while (true) {
+                val n = input.read(chunk)
+                if (n < 0) break
+                require(bytes.size() + n <= max)
+                bytes.write(chunk, 0, n)
+            }
+        }
+        return Download(bytes.toByteArray(), conn.lastModified)
+    } finally {
+        conn.disconnect()
+    }
+}
+
+// Keep the entire DHMZ frame (legend, timestamp and attribution). Downsample
+// for the launcher binder limit. Do not equate HTTP Last-Modified with capture.
+private fun thumbnail(bytes: ByteArray): Bitmap {
+    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    require(opts.outMimeType == "image/png" && opts.outWidth in 300..2400 && opts.outHeight in 300..2400)
+    opts.inJustDecodeBounds = false
+    while (maxOf(opts.outWidth, opts.outHeight) / opts.inSampleSize.coerceAtLeast(1) > 480) {
+        opts.inSampleSize = 2 * opts.inSampleSize.coerceAtLeast(1)
+    }
+    opts.inPreferredConfig = Bitmap.Config.RGB_565
+    return requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts))
+}
+
+private fun readRadar(file: AtomicFile) = runCatching {
+    DataInputStream(file.openRead()).use { input ->
+        val modified = input.readLong()
+        val fetched = input.readLong()
+        RadarFrame(thumbnail(input.readBytes()), modified, fetched)
+    }
+}.getOrNull()
+
+private fun saveRadar(file: AtomicFile, item: Download, now: Long): RadarFrame {
+    val frame = RadarFrame(thumbnail(item.body), item.modified, now)
+    val stream = file.startWrite()
+    try {
+        val out = DataOutputStream(stream)
+        out.writeLong(item.modified)
+        out.writeLong(now)
+        out.write(item.body)
+        out.flush()
+        file.finishWrite(stream)
+    } catch (e: Exception) {
+        file.failWrite(stream)
+        throw e
+    }
+    return frame
+}
+
+class WidgetJob(c: Context, params: WorkerParameters) : Worker(c, params) {
+    // Periodic and user-initiated work share a lock and cache across all widget IDs.
+    // No network constraint: offline runs must still mark old readings as stale.
+    override fun doWork(): Result = synchronized(WidgetJob::class.java) {
+        val c = applicationContext
+        val widgets = c.installed()
+        val kinds = widgets.values
+        val feeds = mutableListOf<Feed>()
+        if (kinds.any { it.weather }) feeds += Feed.CURRENT
+        if (kinds.any { it.days || it == Kind.SMALL }) feeds += Feed.TODAY
+        if (kinds.any { it.days }) feeds += listOf(Feed.TOMORROW, Feed.OUTLOOK)
+        if (Kind.OVERVIEW in kinds) feeds += Feed.CAP
+        val radarFile = AtomicFile(File(c.noBackupFilesDir, "widget-radar.dat"))
+        if (kinds.any { it.radar }) feeds += Feed.RADAR
+
+        val now = System.currentTimeMillis()
+        val cache = c.cache()
+        val connected = c.online()
+        val manual = inputData.getBoolean("manual", false)
+        val records = mutableMapOf<Feed, Data>()
+        val failed = mutableSetOf<Feed>()
+        var frame: RadarFrame? = null
+        for (feed in feeds) {
+            if (isStopped) return@synchronized Result.failure()
+            val ttl = if (manual && feed == Feed.RADAR) 1L else feed.ttl
+            val last = cache.getLong("$feed.fetched", 0L)
+            val dayChanged = format("ddMMyy").format(java.util.Date(now)) != format("ddMMyy").format(java.util.Date(last))
+            if (connected && (now - last !in 0 until ttl * MINUTE || dayChanged)) {
+                try {
+                    val item = download(feed)
+                    val editor = cache.edit()
+                    if (feed == Feed.RADAR) {
+                        frame = saveRadar(radarFile, item, now)
+                    } else {
+                        val xml = String(item.body, Charsets.UTF_8)
+                        records[feed] = parseFeed(feed, xml)
+                        editor.putString(feed.name, xml)
+                    }
+                    editor.putLong("$feed.fetched", now).apply()
+                    continue
+                } catch (e: Exception) {
+                    Log.w("MeteoRadar", "$feed: ${e.javaClass.simpleName}")
+                    failed += feed
+                }
+            }
+            if (feed == Feed.RADAR) {
+                frame = readRadar(radarFile)
+            } else {
+                val saved = cache.getString(feed.name, null) ?: continue
+                runCatching { parseFeed(feed, saved) }.getOrNull()?.let { records[feed] = it }
+            }
+        }
+        val renderer = WidgetRenderer(c, records, frame, connected, failed)
+        widgets.forEach { (id, kind) ->
+            try {
+                renderer.render(id, kind)
+            } catch (e: Exception) {
+                Log.e("MeteoRadar", "Widget $kind", e)
+            }
+        }
+        Result.success()
+    }
+}

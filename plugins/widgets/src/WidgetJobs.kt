@@ -153,6 +153,8 @@ private fun download(feed: Feed): Download {
 // Keep the entire DHMZ frame (legend, timestamp and attribution). Downsample
 // for the launcher binder limit. Do not equate HTTP Last-Modified with capture.
 private fun thumbnail(bytes: ByteArray): Bitmap {
+    // A partial response may still yield a bitmap. Require the final PNG chunk.
+    require(bytes.size >= 12 && String(bytes, bytes.size - 8, 4, Charsets.US_ASCII) == "IEND")
     val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     require(opts.outMimeType == "image/png" && opts.outWidth in 300..2400 && opts.outHeight in 300..2400)

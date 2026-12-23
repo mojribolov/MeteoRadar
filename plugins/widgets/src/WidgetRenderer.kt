@@ -136,9 +136,14 @@ internal class WidgetRenderer(
                 var old = false
                 for (n in 0 until if (kind.days) 4 else 1) {
                     val day = localDate(n, now)
-                    val feed = forecasts[n]
                     val key = if (n < 2) region else broad
-                    val range = if (region.isNotEmpty()) data[feed]?.forecast?.get("$key/${dayKey.format(day)}") else null
+                    val dateKey = "$key/${dayKey.format(day)}"
+                    // After midnight yesterday's "tomorrow" can still cover today's
+                    // date. Keep the area and date exact, and flag the older issue.
+                    val feed = listOf(forecasts[n], Feed.TOMORROW, Feed.TODAY).filter {
+                        data[it]?.forecast?.containsKey(dateKey) == true
+                    }.maxByOrNull { data[it]?.published ?: 0L } ?: forecasts[n]
+                    val range = if (region.isNotEmpty()) data[feed]?.forecast?.get(dateKey) else null
                     val fetched = context.cache().getLong("$feed.fetched", 0L)
                     val issued = data[feed]?.published ?: 0L
                     val issuedToday = dayKey.format(Date(issued)) == dayKey.format(Date(now))
@@ -225,7 +230,7 @@ internal class WidgetRenderer(
             }
             "vedro" in value || "sunč" in value -> {
                 val hour = format("HH").format(Date(time)).toInt()
-                val icon = if (hour !in 6..18) R.drawable.mr_moon else R.drawable.mr_sun
+                val icon = if (hour !in 6..19) R.drawable.mr_moon else R.drawable.mr_sun
                 icon to if ("pretežno" in value) "Mostly clear" else "Clear"
             }
             "vjetar" in value || "povjetarac" in value || "lahor" in value || "bura" in value ->

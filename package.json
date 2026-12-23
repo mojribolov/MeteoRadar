@@ -13,7 +13,9 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "apk": "bash scripts/android.sh apk",
     "aab": "bash scripts/android.sh aab",
-    "ios": "expo run:ios"
+    "ios": "expo run:ios",
+    "archive": "node scripts/archive.cjs",
+    "test:live": "node --import tsx tests/data-live.ts"
   },
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.3",

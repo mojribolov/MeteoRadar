@@ -49,3 +49,7 @@ Prikaz CAP-a uključuje javna stvarna upozorenja kojima valjanost još nije iste
 - Sat se za hrvatske postaje računa prema sadašnjem europskom pravilu ljetnog i zimskog vremena. U slučaju dvostrukog sata pri povratku na zimsko vrijeme lokalni zapis bez vremenske zone tumači se kao raniji od dva moguća termina.
 
 Automatske provjere su u `tests/data.test.ts`. Mali XML primjeri u testovima nikad se ne učitavaju u aplikaciji.
+
+## Ponovna provjera izvora
+
+Nakon instalacije ovisnosti naredba `node --import tsx tests/data-live.ts` preuzima i parsira svih deset XML datoteka te provjerava zaglavlje, dimenzije i oznaku ponavljanja GIF-a. Broj uz izvor označava ukupan broj zapisa, pa CAP uključuje oba jezika. Skripta ispisuje pogreške po izvoru. Ne zapisuje datoteke. Za ručnu provjeru već preuzetih datoteka dodati putanju do mape na kraj naredbe. U razvojnim okruženjima s proxyjem Node 24 podržava dodatnu opciju `--use-env-proxy`.

@@ -183,7 +183,7 @@ internal class WidgetRenderer(
                     "HR · ${alert.event} · ${alert.area}$more"
                 }
             }
-            text(R.id.mr_alerts, if (Feed.CAP in failed || !online) "$saved · $headline" else headline, warning)
+            text(R.id.mr_alerts, if (cap != null && (Feed.CAP in failed || !online)) "$saved · $headline" else headline, warning)
             views.setOnClickPendingIntent(R.id.mr_alerts, weatherIntent)
         }
 
@@ -191,6 +191,7 @@ internal class WidgetRenderer(
             views.setOnClickPendingIntent(R.id.mr_map, radarIntent)
             views.setContentDescription(R.id.mr_map, t("Animirani radar", "Animated radar"))
             if (radar != null) views.setImageViewBitmap(R.id.mr_map, radar.bitmap)
+            else views.setImageViewResource(R.id.mr_map, R.drawable.mr_no_radar)
             val prefix = if (kind == Kind.RADAR) source else "Radar"
             val updated = radar?.let { if (it.modified > 0) it.modified else it.fetched } ?: 0L
             val note = when {

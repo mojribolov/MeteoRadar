@@ -39,7 +39,7 @@ class WidgetSetup : Activity() {
             return
         }
         val preferences = prefs()
-        val en = preferences.getBoolean("$id.en", Locale.getDefault().language == "en")
+        val en = preferences.getBoolean("$id.en", false)
         fun t(hr: String, english: String) = if (en) english else hr
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

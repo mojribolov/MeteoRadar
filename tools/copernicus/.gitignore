@@ -1,0 +1,9 @@
+__pycache__/
+.venv/
+*.tif
+*.zip
+*.jpg
+*.json
+.env*
+
+*.html

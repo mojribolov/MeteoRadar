@@ -45,10 +45,11 @@ internal class WidgetRenderer(
 
     fun render(id: Int, kind: Kind) {
         val views = RemoteViews(context.packageName, kind.layout)
+        val clockForecast = kind == Kind.FORECAST_CLOCK
         val station = prefs.getString("$id.station", DEFAULT_STATION) ?: DEFAULT_STATION
         val en = prefs.getBoolean("$id.en", false)
         val units = prefs.getInt("$id.units", 0)
-        val dark = when (prefs.getInt("$id.theme", 0)) {
+        val dark = when (prefs.getInt("$id.theme", if (clockForecast) 2 else 0)) {
             1 -> false
             2 -> true
             else -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -75,14 +76,16 @@ internal class WidgetRenderer(
         views.setOnClickPendingIntent(R.id.mr_setup, PendingIntent.getActivity(context, id, setup, flags))
         views.setContentDescription(R.id.mr_setup, t("Postavke widgeta", "Widget settings"))
         views.setImageViewResource(R.id.mr_bg, if (dark) R.drawable.mr_dark else R.drawable.mr_light)
-        views.setInt(R.id.mr_bg, "setImageAlpha", 255 * (100 - prefs.getInt("$id.transparent", 6)) / 100)
+        val transparency = prefs.getInt("$id.transparent", if (clockForecast) 55 else 6)
+        views.setInt(R.id.mr_bg, "setImageAlpha", 255 * (100 - transparency) / 100)
         val weatherIntent = open("weather?station=${Uri.encode(station)}", id)
         val radarIntent = open("radar", id)
         views.setOnClickPendingIntent(R.id.mr_root, if (kind == Kind.RADAR) radarIntent else weatherIntent)
         text(R.id.mr_station, if (kind == Kind.RADAR) "Radar HR  ·  $station" else station)
-        if (kind == Kind.CLOCK) {
-            views.setTextColor(R.id.mr_clock, accent)
-            views.setTextColor(R.id.mr_date, muted)
+        if (kind == Kind.CLOCK || clockForecast) {
+            views.setTextColor(R.id.mr_clock, if (clockForecast) main else accent)
+            views.setTextColor(R.id.mr_date, if (clockForecast) main else muted)
+            if (clockForecast) views.setTextColor(R.id.mr_brand, main)
         }
 
         if (kind.weather) {
@@ -96,15 +99,17 @@ internal class WidgetRenderer(
             }
             val stamp = if (reading != null) timestamp(measured) else ""
             text(R.id.mr_stamp, "$source  $note $stamp".trim(), if (note.isBlank()) muted else warning)
-            text(R.id.mr_temp, temp(reading?.temperature) + if (units == 2 && reading?.temperature != null) "F" else "", accent)
-            val (icon, translated) = condition(reading?.condition.orEmpty(), measured)
+            val suffix = if (units == 2 && reading?.temperature != null) "F" else ""
+            text(R.id.mr_temp, temp(reading?.temperature) + suffix, if (clockForecast) main else accent)
+            val (fallback, translated) = condition(reading?.condition.orEmpty(), measured)
+            val icon = reading?.symbol?.let { symbolIcon(it) } ?: fallback
             val condition = if (en) translated else reading?.condition.orEmpty()
             if (kind != Kind.CLOCK) {
                 views.setImageViewResource(R.id.mr_icon, icon)
                 views.setContentDescription(R.id.mr_icon, condition.ifEmpty { missing })
             }
-            if (kind != Kind.SMALL) text(R.id.mr_condition, condition.ifEmpty { "–" })
-            if (kind.days) {
+            if (kind != Kind.SMALL && !clockForecast) text(R.id.mr_condition, condition.ifEmpty { "–" })
+            if (kind.days && !clockForecast) {
                 val wind = reading?.wind?.let {
                     when (units) {
                         1 -> "$it m/s"
@@ -133,6 +138,8 @@ internal class WidgetRenderer(
                 val forecasts = listOf(Feed.TODAY, Feed.TOMORROW, Feed.OUTLOOK, Feed.OUTLOOK)
                 val dayIds = intArrayOf(R.id.mr_day0, R.id.mr_day1, R.id.mr_day2, R.id.mr_day3)
                 val rangeIds = intArrayOf(R.id.mr_range0, R.id.mr_range1, R.id.mr_range2, R.id.mr_range3)
+                val iconIds = intArrayOf(R.id.mr_symbol0, R.id.mr_symbol1, R.id.mr_symbol2, R.id.mr_symbol3)
+                val locale = if (en) Locale.ENGLISH else Locale.forLanguageTag("hr")
                 var old = false
                 for (n in 0 until if (kind.days) 4 else 1) {
                     val day = localDate(n, now)
@@ -152,14 +159,20 @@ internal class WidgetRenderer(
                         val dayLabel = when (n) {
                             0 -> t("Danas", "Today")
                             1 -> t("Sutra", "Tomorrow")
-                            else -> format("EEE", if (en) Locale.ENGLISH else Locale.forLanguageTag("hr")).format(day)
+                            else -> format(if (clockForecast) "EEEE" else "EEE", locale).format(day)
                         }
-                        text(dayIds[n], dayLabel, muted)
+                        text(dayIds[n], if (clockForecast && !en) dayLabel.lowercase(locale) else dayLabel,
+                            if (clockForecast) main else muted)
+                        if (clockForecast) {
+                            val symbol = range?.symbol
+                            views.setImageViewResource(iconIds[n], symbolIcon(symbol))
+                            views.setContentDescription(iconIds[n], symbolDescription(symbol, en) ?: missing)
+                        }
                     }
                     val rangeText = range?.let { "${temp(it.low)} / ${temp(it.high)}" } ?: "–"
                     text(rangeIds[n], rangeText)
                 }
-                val heading = if (old) stale else t("Prognoza", "Forecast")
+                val heading = if (old) t("Stara prognoza", "Old forecast") else t("Prognoza", "Forecast")
                 val areas = if (kind.days && region.isNotEmpty()) "1–2 $area    3–4 $longRange" else area
                 text(R.id.mr_region, "$heading · $areas", if (old) warning else muted)
             }
@@ -215,6 +228,42 @@ internal class WidgetRenderer(
             }
         }
         AppWidgetManager.getInstance(context).updateAppWidget(id, views)
+    }
+
+    // Same DHMZ legend as src/data/conditions.ts. Never infer a daily symbol from temperatures.
+    private fun symbolIcon(symbol: WeatherSymbol?): Int = when (symbol?.code) {
+        1 -> if (symbol.night) R.drawable.mr_moon else R.drawable.mr_sun
+        2, 3 -> if (symbol.night) R.drawable.mr_partly_night else R.drawable.mr_partly
+        4, 5, 6 -> R.drawable.mr_cloud
+        in 7..11 -> R.drawable.mr_mist
+        in 12..14, in 26..28, 39, 42 -> R.drawable.mr_rain
+        in 15..18, 25, in 29..32 -> R.drawable.mr_storm
+        in 19..21, in 33..35 -> R.drawable.mr_sleet
+        in 22..24, in 36..38, 40, 41 -> R.drawable.mr_snow
+        else -> R.drawable.mr_none
+    }
+
+    private fun symbolDescription(symbol: WeatherSymbol?, en: Boolean): String? {
+        fun t(hr: String, english: String) = if (en) english else hr
+        return when (symbol?.code) {
+            1 -> t("Vedro", "Clear")
+            2 -> t("Pretežno vedro", "Mostly clear")
+            3 -> t("Umjereno oblačno", "Partly cloudy")
+            4 -> t("Pretežno oblačno", "Mostly cloudy")
+            5, 6 -> t("Oblačno", "Cloudy")
+            in 7..11 -> t("Magla", "Fog")
+            in 12..14, in 26..28 -> t("Kiša", "Rain")
+            15, 29 -> t("Moguća grmljavina", "Possible thunder")
+            in 16..18, in 30..32 -> t("Kiša, moguća grmljavina", "Rain, possible thunder")
+            in 19..21, in 33..35 -> t("Kiša i snijeg", "Rain and snow")
+            in 22..24, in 36..38 -> t("Snijeg", "Snow")
+            25 -> t("Snijeg, moguća grmljavina", "Snow, possible thunder")
+            39 -> t("Magla i kiša", "Fog and rain")
+            40 -> t("Magla i snijeg", "Fog and snow")
+            41 -> t("Magla, moguć snijeg", "Fog, possible snow")
+            42 -> t("Magla, moguća kiša", "Fog, possible rain")
+            else -> null
+        }
     }
 
     private fun condition(raw: String, time: Long): Pair<Int, String> {

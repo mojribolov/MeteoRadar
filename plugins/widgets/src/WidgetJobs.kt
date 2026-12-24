@@ -39,13 +39,14 @@ internal fun Context.cache() = getSharedPreferences("widget_data", Context.MODE_
 internal enum class Kind(val provider: Class<out WidgetSource>, val layout: Int) {
     SMALL(SmallProvider::class.java, R.layout.mr_small),
     CLOCK(ClockProvider::class.java, R.layout.mr_clock),
+    FORECAST_CLOCK(ForecastClockProvider::class.java, R.layout.mr_forecastclock),
     DETAILS(DetailsProvider::class.java, R.layout.mr_details),
     OVERVIEW(OverviewProvider::class.java, R.layout.mr_overview),
     RADAR(RadarProvider::class.java, R.layout.mr_radar);
 
     val radar get() = this == RADAR || this == OVERVIEW
     val weather get() = this != RADAR
-    val days get() = this == DETAILS || this == OVERVIEW
+    val days get() = this == DETAILS || this == OVERVIEW || this == FORECAST_CLOCK
 }
 
 internal fun Context.regions(): Map<String, String> {
@@ -113,6 +114,7 @@ open class WidgetSource : AppWidgetProvider() {
 
 class SmallProvider : WidgetSource()
 class ClockProvider : WidgetSource()
+class ForecastClockProvider : WidgetSource()
 class DetailsProvider : WidgetSource()
 class OverviewProvider : WidgetSource()
 class RadarProvider : WidgetSource()

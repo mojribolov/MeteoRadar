@@ -6,6 +6,7 @@ const { generate } = require('./widgets/layouts');
 const widgets = [
   ['Small', 'Vrijeme', 'Weather', 2, 2],
   ['Clock', 'Sat i vrijeme', 'Clock and weather', 4, 1],
+  ['ForecastClock', 'Sat i prognoza', 'Clock and forecast', 4, 3],
   ['Details', 'Prognoza', 'Forecast', 4, 2],
   ['Overview', 'Pregled', 'Overview', 4, 4],
   ['Radar', 'Radar', 'Radar', 4, 3],

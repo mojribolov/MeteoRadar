@@ -22,9 +22,11 @@ internal fun localDate(days: Int = 0, now: Long = System.currentTimeMillis()): D
     }.time
 
 internal data class Reading(
-    val temperature: Double?, val humidity: Int?, val wind: Double?, val condition: String
+    val temperature: Double?, val humidity: Int?, val wind: Double?, val condition: String,
+    val latitude: Double? = null, val longitude: Double? = null, val symbol: WeatherSymbol? = null
 )
-internal data class Temperatures(val low: Double, val high: Double)
+internal data class WeatherSymbol(val code: Int, val night: Boolean)
+internal data class Temperatures(val low: Double, val high: Double, val symbol: WeatherSymbol? = null)
 internal data class Alert(
     val language: String, val level: Int, val event: String, val area: String,
     val from: Long, val until: Long
@@ -51,6 +53,10 @@ private fun Element.nodes(name: String): List<Element> {
 }
 private fun Element.value(name: String) = nodes(name).firstOrNull()?.textContent?.trim().orEmpty()
 private fun String.real(low: Double, high: Double) = trim().toDoubleOrNull()?.takeIf { it in low..high }
+private fun String.weatherSymbol(): WeatherSymbol? {
+    val code = removeSuffix("n").toIntOrNull()?.takeIf { it in 1..42 } ?: return null
+    return WeatherSymbol(code, endsWith("n"))
+}
 private fun Element.param(key: String) =
     nodes("param").firstOrNull { it.getAttribute("name") == key }?.getAttribute("value")?.trim().orEmpty()
 
@@ -69,13 +75,18 @@ internal fun parseFeed(feed: Feed, xml: String, now: Long = System.currentTimeMi
             val time = format("dd.MM.yyyy H").parse("$date ${root.value("Termin")}")!!.time
             require(time <= now + 5 * MINUTE)
             val stations = root.nodes("Grad").associate { item ->
-                item.value("GradIme") to Reading(
+                // This station sometimes arrives with one invalid UTF-8 byte in an otherwise valid document.
+                val station = item.value("GradIme").replace("NP Plitvi\uFFFDka jezera", "NP Plitvička jezera")
+                station to Reading(
                     item.value("Temp").real(-80.0, 65.0),
                     item.value("Vlaga").toIntOrNull()?.takeIf {
                         it in 1..100 || (it == 0 && item.getAttribute("autom") != "1")
                     },
                     item.value("VjetarBrzina").real(0.0, 150.0),
-                    item.value("Vrijeme").takeUnless { it == "-" }.orEmpty()
+                    item.value("Vrijeme").takeUnless { it == "-" }.orEmpty(),
+                    item.value("Lat").real(42.0, 47.0),
+                    item.value("Lon").real(13.0, 20.0),
+                    item.value("VrijemeZnak").weatherSymbol()
                 )
             }
             require(stations.isNotEmpty() && "" !in stations && stations.values.any { it.temperature != null })
@@ -117,7 +128,9 @@ internal fun parseFeed(feed: Feed, xml: String, now: Long = System.currentTimeMi
                 val day = item.param("datum").ifEmpty { commonDate }
                 val low = item.param("Tmn").real(-80.0, 65.0) ?: continue
                 val high = item.param("Tmx").real(-80.0, 65.0) ?: continue
-                if (day.matches(Regex("[0-9]{6}")) && low <= high) ranges["$key/$day"] = Temperatures(low, high)
+                if (day.matches(Regex("[0-9]{6}")) && low <= high) {
+                    ranges["$key/$day"] = Temperatures(low, high, item.param("vrijeme").weatherSymbol())
+                }
             }
             require(ranges.isNotEmpty())
             val issueDate = root.value("datatime")

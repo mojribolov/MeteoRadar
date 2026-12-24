@@ -3,7 +3,7 @@ package hr.rasodigital.meteoradar.widgets
 import java.io.File
 
 /**
- * JVM-only regression checks. Fragments are from DHMZ, 23 Dec 2026.
+ * JVM-only regression checks. Fragments are from DHMZ, 23 and 24 Dec 2026.
  * This directory is never copied into the Android app by the Expo plugin.
  */
 fun main(args: Array<String>) {
@@ -21,6 +21,20 @@ fun main(args: Array<String>) {
     check(snapshot.stations["Bosiljevo"]?.humidity == null)
     check(snapshot.stations["Bosiljevo"]?.wind == 0.8)
     check(snapshot.stations["Zagreb-Maksimir"]?.temperature == 5.1)
+    check(snapshot.stations["Zagreb-Maksimir"]?.symbol == null)
+    val morning = """<Hrvatska>
+        <DatumTermin><Datum>24.12.2026</Datum><Termin>06</Termin></DatumTermin>
+        <Grad autom="0"><GradIme>Bednja</GradIme><Lat>46.233</Lat><Lon>15.983 </Lon>
+        <Podatci><Temp> -2.2</Temp><Vrijeme>pretežno vedro</Vrijeme>
+        <VrijemeZnak>2n</VrijemeZnak></Podatci></Grad></Hrvatska>"""
+    val next = format("dd.MM.yyyy H:mm").parse("24.12.2026 6:10")!!.time
+    val bednja = parseFeed(Feed.CURRENT, morning, next).stations.getValue("Bednja")
+    check(bednja.latitude == 46.233 && bednja.longitude == 15.983)
+    check(bednja.symbol == WeatherSymbol(2, true))
+    val bad = morning.replace("2n<", "43n<").replace("46.233", "90.0").replace("15.983", "-30.0")
+    val invalid = parseFeed(Feed.CURRENT, bad, next).stations.getValue("Bednja")
+    check(invalid.symbol == null && invalid.latitude == null && invalid.longitude == null)
+    check(invalid.temperature == -2.2)
 
     val today = """<VW><metadata><datatime>231226</datatime></metadata>
         <section><param name="datum" value="231226"/>
@@ -28,9 +42,12 @@ fun main(args: Array<String>) {
         </section></VW>"""
     val outlook = """<VW><metadata><datatime>231226</datatime></metadata><section>
         <station name="hr.izgledi:Kopno2"><param name="datum" value="251226"/>
+        <param name="vrijeme" value="12"/>
         <param name="Tmn" value="3"/><param name="Tmx" value="9"/></station></section></VW>"""
     check(parseFeed(Feed.TODAY, today, now).forecast["Zagreb/231226"] == Temperatures(3.0, 8.0))
-    check(parseFeed(Feed.OUTLOOK, outlook, now).forecast["Kopno/251226"] == Temperatures(3.0, 9.0))
+    check(parseFeed(Feed.OUTLOOK, outlook, now).forecast["Kopno/251226"] == Temperatures(3.0, 9.0, WeatherSymbol(12, false)))
+    val unknown = outlook.replace("value=\"12\"", "value=\"-\"")
+    check(parseFeed(Feed.OUTLOOK, unknown, now).forecast["Kopno/251226"] == Temperatures(3.0, 9.0))
 
     val cap = """<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
         <sent>2026-12-22T08:47:00+01:00</sent><status>Actual</status><msgType>Alert</msgType><scope>Public</scope>

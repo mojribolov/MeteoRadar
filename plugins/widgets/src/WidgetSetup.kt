@@ -1,8 +1,13 @@
 package hr.rasodigital.meteoradar.widgets
 
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.app.Activity
+import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -10,24 +15,40 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
-import android.widget.Spinner
 import android.widget.TextView
 import java.text.Collator
 import java.util.Locale
+import kotlin.math.roundToInt
 
 // The launcher can start configuration before the app or its JS runtime has ever run.
 class WidgetSetup : Activity() {
     private val dp get() = resources.displayMetrics.density
-    private fun px(value: Int) = (value * dp).toInt()
+    private fun px(value: Int) = (value * dp).roundToInt()
     private fun panel(color: String) = GradientDrawable().apply {
         setColor(Color.parseColor(color))
         cornerRadius = px(15).toFloat()
     }
+    private var english = false
+    private fun t(hr: String, en: String) = if (english) en else hr
+    private val lookup by lazy { SetupLocation(this) }
+    private lateinit var directory: WidgetStations
+    private lateinit var stations: List<String>
+    private lateinit var station: Button
+    private lateinit var status: TextView
+    private lateinit var locate: Button
+    private lateinit var save: Button
+    private lateinit var theme: Button
+    private lateinit var language: Button
+    private lateinit var units: Button
+    private lateinit var transparency: SeekBar
+    private var selected: String? = null
+    private var pendingLookup = false
+    private var waitingPermission = false
+    private var resumed = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -38,16 +59,23 @@ class WidgetSetup : Activity() {
             finish()
             return
         }
+        val clock = provider.className == ForecastClockProvider::class.java.name
+        val radar = provider.className == RadarProvider::class.java.name
         val preferences = prefs()
-        val en = preferences.getBoolean("$id.en", false)
-        fun t(hr: String, english: String) = if (en) english else hr
-        val content = LinearLayout(this).apply {
+        english = preferences.getBoolean("$id.en", false)
+        selected = state?.getString("station") ?: preferences.getString("$id.station", null)
+        pendingLookup = state?.getBoolean("pending") ?: (selected == null)
+        waitingPermission = state?.getBoolean("permission") ?: false
+        val readings = cache().getString(Feed.CURRENT.name, null)?.let {
+            runCatching { parseFeed(Feed.CURRENT, it).stations }.getOrNull()
+        }.orEmpty()
+        directory = WidgetStations(readings)
+        stations = (regions().keys + readings.keys + directory.names + listOfNotNull(selected))
+            .sortedWith(Collator.getInstance(Locale.forLanguageTag("hr")))
+
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(px(22), px(34), px(22), px(32))
-        }
-        val scroll = ScrollView(this).apply {
             setBackgroundColor(Color.parseColor("#091E32"))
-            addView(content)
             setOnApplyWindowInsetsListener { view, insets ->
                 @Suppress("DEPRECATION")
                 view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
@@ -55,72 +83,122 @@ class WidgetSetup : Activity() {
                 insets
             }
         }
-        fun attach(view: View, height: Int = 0, margin: Int = 8) {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(20), px(18), px(20), px(18))
+        }
+        root.addView(ScrollView(this).apply { addView(content) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        fun attach(view: View, margin: Int = 6) {
             content.addView(view, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, if (height == 0) ViewGroup.LayoutParams.WRAP_CONTENT else px(height)
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = px(margin) })
         }
-        fun text(value: String, size: Float = 14f) = TextView(this).apply {
+        fun label(value: String, margin: Int = 15) = TextView(this).apply {
             text = value
-            textSize = size
-            setTextColor(Color.parseColor(if (size > 18f) "#FFCB35" else "#D0E9FA"))
+            textSize = 14f
+            setTextColor(Color.parseColor("#BBD9ED"))
+            attach(this, margin)
+        }
+        fun button(title: String) = Button(this).apply {
+            text = title
+            textSize = 16f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            attach(this, margin = 19)
-        }
-        fun picker(values: List<String>, index: Int) = Spinner(this, Spinner.MODE_DIALOG).apply {
-            adapter = ArrayAdapter(this@WidgetSetup, android.R.layout.simple_spinner_item, values)
-                .apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-            setSelection(index.coerceAtLeast(0))
+            isAllCaps = false
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            minHeight = px(48)
             background = panel("#143B56")
-            setPadding(px(9), 0, px(9), 0)
-            attach(this, 52)
+            setPadding(px(16), px(10), px(16), px(10))
         }
-        text("MeteoRadar", 28f)
-        text(t("DHMZ postaja", "DHMZ station"))
-        val selected = preferences.getString("$id.station", DEFAULT_STATION) ?: DEFAULT_STATION
-        val live = cache().getString(Feed.CURRENT.name, null)?.let {
-            runCatching { parseFeed(Feed.CURRENT, it).stations.keys }.getOrNull()
-        }.orEmpty()
-        val stations = (regions().keys + live + selected).sortedWith(Collator.getInstance(Locale.forLanguageTag("hr")))
-        val station = picker(stations, stations.indexOf(selected))
-        if (provider.className == RadarProvider::class.java.name) {
-            text(t("Radar prikazuje cijelu Hrvatsku. Naziv postaje otvara lokalna mjerenja.",
-                   "The radar covers Croatia. Tap the station name for local observations."))
-        }
-        text(t("Tema", "Theme"))
-        val theme = picker(listOf(t("Automatska", "System"), t("Svijetla", "Light"), t("Tamna", "Dark")),
-            preferences.getInt("$id.theme", 0))
-        text(t("Jezik widgeta", "Widget language"))
-        val language = picker(listOf("Hrvatski", "English"), if (en) 1 else 0)
-        if (provider.className != RadarProvider::class.java.name) text(t("Jedinice", "Units"))
-        val units = picker(listOf("°C · km/h", "°C · m/s", "°F · mph"), preferences.getInt("$id.units", 0))
-        if (provider.className == RadarProvider::class.java.name) units.visibility = View.GONE
-        val label = text("")
-        val transparency = SeekBar(this).apply {
-            max = 100
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(view: SeekBar, value: Int, user: Boolean) {
-                    label.text = t("Prozirnost pozadine", "Background transparency") + " · $value%"
+        fun picker(title: String, values: List<String>, index: Int, onChoice: (String) -> Unit = {}): Button {
+            label(title)
+            return button(values.getOrNull(index) ?: t("Odaberi postaju", "Select station")).apply {
+                tag = index
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setCompoundDrawablesWithIntrinsicBounds(0, 0, android.R.drawable.arrow_down_float, 0)
+                compoundDrawablePadding = px(6)
+                setOnClickListener {
+                    AlertDialog.Builder(this@WidgetSetup).setTitle(title)
+                        .setSingleChoiceItems(values.toTypedArray(), tag as Int) { dialog, position ->
+                            tag = position
+                            text = values[position]
+                            onChoice(values[position])
+                            dialog.dismiss()
+                        }.setNegativeButton(android.R.string.cancel, null).show()
                 }
+                attach(this)
+            }
+        }
+
+        label("MeteoRadar", 0).apply {
+            textSize = 23f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
+            val icon = applicationInfo.loadIcon(packageManager)
+            icon.setBounds(0, 0, px(34), px(34))
+            setCompoundDrawables(icon, null, null, null)
+            compoundDrawablePadding = px(10)
+        }
+        station = picker(t("DHMZ postaja", "DHMZ station"), stations, stations.indexOf(selected)) { name ->
+            // Manual selection always wins, even if a fix arrives late.
+            lookup.cancel()
+            pendingLookup = false
+            selected = name
+            showStatus(t("Ručni odabir", "Manual selection"))
+        }
+        status = label("", 8).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        locate = button(t("Odaberi po lokaciji", "Use my location")).apply {
+            background = panel("#0E5871")
+            setOnClickListener {
+                pendingLookup = true
+                findStation(explicit = true)
+            }
+            attach(this, 10)
+        }
+        if (radar) label(t("Radar prikazuje cijelu Hrvatsku. Dodir naziva postaje otvara lokalna mjerenja.",
+            "The radar covers Croatia. Tap the station name for local observations."))
+        theme = picker(t("Tema", "Theme"), listOf(t("Automatska", "System"), t("Svijetla", "Light"), t("Tamna", "Dark")),
+            state?.getInt("theme") ?: preferences.getInt("$id.theme", if (clock) 2 else 0))
+        language = picker(t("Jezik widgeta", "Widget language"), listOf("Hrvatski", "English"),
+            state?.getInt("language") ?: if (english) 1 else 0)
+        if (!radar) {
+            units = picker(t("Jedinice", "Units"), listOf("°C · km/h", "°C · m/s", "°F · mph"),
+                state?.getInt("units") ?: preferences.getInt("$id.units", 0))
+        }
+        val alpha = label("")
+        transparency = SeekBar(this).apply {
+            max = 100
+            progressTintList = ColorStateList.valueOf(Color.parseColor("#FFCB35"))
+            thumbTintList = progressTintList
+            minimumHeight = px(40)
+            fun describe(value: Int) {
+                alpha.text = t("Prozirnost pozadine", "Background transparency") + " · $value%"
+                contentDescription = alpha.text
+            }
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(view: SeekBar, value: Int, user: Boolean) = describe(value)
                 override fun onStartTrackingTouch(view: SeekBar) {}
                 override fun onStopTrackingTouch(view: SeekBar) {}
             })
-            label.text = t("Prozirnost pozadine", "Background transparency") + " · 0%"
-            progress = preferences.getInt("$id.transparent", 6)
-            attach(this, 42)
+            progress = state?.getInt("alpha") ?: preferences.getInt("$id.transparent", if (clock) 55 else 6)
+            describe(progress)
+            attach(this)
         }
-        val save = Button(this).apply {
-            text = t("Spremi widget", "Save widget")
-            isAllCaps = false
-            gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#0C243A"))
+        if (clock) label(t("Za potpuno prozirnu pozadinu postavi 100 %.",
+            "Set 100% for a fully transparent background."), 0)
+        label(t("Izvor: DHMZ", "Source: DHMZ") + "   ·   meteo.hr")
+        save = button(t("Spremi widget", "Save widget")).apply {
+            setTextColor(Color.parseColor("#091E32"))
             background = panel("#FFCB35")
             setOnClickListener {
+                val name = selected ?: return@setOnClickListener
                 preferences.edit()
-                    .putString("$id.station", stations[station.selectedItemPosition])
-                    .putInt("$id.theme", theme.selectedItemPosition)
-                    .putBoolean("$id.en", language.selectedItemPosition == 1)
-                    .putInt("$id.units", units.selectedItemPosition)
+                    .putString("$id.station", name)
+                    .putInt("$id.theme", theme.tag as Int)
+                    .putBoolean("$id.en", language.tag == 1)
+                    .putInt("$id.units", if (radar) 0 else units.tag as Int)
                     .putInt("$id.transparent", transparency.progress)
                     .apply()
                 schedule(this@WidgetSetup)
@@ -128,8 +206,92 @@ class WidgetSetup : Activity() {
                 finish()
             }
         }
-        attach(save, 52, 16)
-        text("Izvor: DHMZ   ·   meteo.hr")
-        setContentView(scroll)
+        root.addView(save, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { setMargins(px(20), px(8), px(20), px(14)) })
+        setContentView(root)
+        showStatus(if (selected == null) manualHint() else t("Odabir vrijedi samo za ovaj widget.",
+            "This choice only applies to this widget."))
+    }
+
+    private fun manualHint() = t("Postaju možeš odabrati i ručno.", "You can also select a station manually.")
+    private fun showStatus(message: String) {
+        status.text = message
+        locate.isEnabled = !pendingLookup
+        locate.alpha = if (locate.isEnabled) 1f else .55f
+        save.isEnabled = selected != null && !pendingLookup
+        save.alpha = if (save.isEnabled) 1f else .45f
+    }
+
+    private fun permitted() = checkSelfPermission(ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        checkSelfPermission(ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun denied() {
+        pendingLookup = false
+        showStatus(t("Lokacija nije dopuštena. Dopuštenje možeš uključiti u postavkama aplikacije.",
+            "Location permission is off. You can enable it in app settings.") + " " + manualHint())
+    }
+
+    private fun findStation(explicit: Boolean = false) {
+        if (!resumed || !pendingLookup || waitingPermission) return
+        showStatus(t("Tražim najbližu postaju. Sprema se samo naziv postaje.",
+            "Finding the nearest station. Only the station name is saved."))
+        if (!permitted()) {
+            val asked = prefs().getBoolean("widgetLocationAsked", false) ||
+                shouldShowRequestPermissionRationale(ACCESS_COARSE_LOCATION)
+            if (asked && !explicit) return denied()
+            prefs().edit().putBoolean("widgetLocationAsked", true).apply()
+            waitingPermission = true
+            requestPermissions(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION), 10)
+            return
+        }
+        lookup.start { fix ->
+            pendingLookup = false
+            val match = fix?.let { directory.nearest(it.latitude, it.longitude) }
+            when {
+                fix == null -> showStatus(t("Lokacija nije dostupna. Uključi lokaciju i pokušaj ponovno.",
+                    "Location unavailable. Enable location and try again.") + " " + manualHint())
+                match == null -> showStatus(t("Nema postaje DHMZ-a unutar 100 km.",
+                    "No DHMZ station within 100 km.") + " " + manualHint())
+                else -> {
+                    selected = match.name
+                    station.text = match.name
+                    station.tag = stations.indexOf(match.name)
+                    val km = if (match.km < 1) "< 1" else "≈ " + match.km.roundToInt()
+                    showStatus(t("Najbliža postaja", "Nearest station") + " · $km km. " +
+                        t("Sprema se samo naziv postaje.", "Only the station name is saved."))
+                }
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code != 10 || !waitingPermission) return
+        waitingPermission = false
+        if (permitted()) findStation() else denied()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        if (pendingLookup) findStation()
+    }
+
+    override fun onPause() {
+        resumed = false
+        if (pendingLookup) lookup.cancel()
+        super.onPause()
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        if (!::save.isInitialized) return
+        out.putString("station", selected)
+        out.putBoolean("pending", pendingLookup)
+        out.putBoolean("permission", waitingPermission)
+        out.putInt("theme", theme.tag as Int)
+        out.putInt("language", language.tag as Int)
+        if (::units.isInitialized) out.putInt("units", units.tag as Int)
+        out.putInt("alpha", transparency.progress)
     }
 }

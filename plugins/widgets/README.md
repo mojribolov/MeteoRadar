@@ -1,11 +1,16 @@
 # Android widgeti
 
-Nakon instalacije APK-a zadrži prst na praznom dijelu početnog zaslona, otvori widgete i potraži **MeteoRadar**. Svaku postavljenu kopiju podešavaš zasebno. Dodirni ikonu klizača i odaberi postaju, jezik, temu, mjerne jedinice i prozirnost pozadine. Prozirnost od 100 % uklanja pozadinu pa čitljivost ovisi o pozadinskoj slici telefona.
+Nakon instalacije APK-a zadrži prst na praznom dijelu početnog zaslona, otvori widgete i potraži **MeteoRadar**. Odaberi jedan od šest prikaza. Oznaka „Primjer” u izborniku označava ilustraciju. Mjerenje, prognoza i stvarna radarska slika učitavaju se nakon postavljanja.
+
+Pri dodavanju novog widgeta dopusti lokaciju za automatski odabir najbliže postaje. Provjeri naziv i udaljenost te dodirni **Spremi widget**. Možeš i ručno odabrati postaju. Nakon odbijanja dopuštenja ponovi traženje gumbom **Odaberi po lokaciji**. Pri ponovnom uređivanju zadržava se spremljena postaja.
+
+Dodirni zupčanik za promjenu postaje, jezika, teme, mjernih jedinica i prozirnosti svake kopije zasebno. Za **Sat i prognoza** zadana je tamna tema s 55 % prozirnosti. Za bijele brojke izravno na tamnoj slici početnog zaslona postavi prozirnost na 100 %. Na svijetloj podlozi odaberi svijetlu temu s tamnim slovima.
 
 | Widget | Što prikazuje |
 | --- | --- |
 | Vrijeme 2×2 | Temperaturu na postaji, ikonu i današnji prognozirani minimum i maksimum za naznačeno područje |
 | Sat i vrijeme 4×1 | Sat i datum uređaja, postaju, temperaturu i opis vremena |
+| Sat i prognoza 4×3 | Velik sat, datum, naziv postaje, temperaturu i ikonu te četiri dana s prognoziranim rasponima i simbolima vremena |
 | Prognoza 4×2 | Mjerenje, ikonu, vlagu, brzinu vjetra i raspon temperature za četiri dana |
 | Pregled 4×4 | Mjerenje, četiri dana, upozorenja za Hrvatsku i posljednju dostupnu sliku radara |
 | Radar 4×3 | Nacionalni radar, vrijeme ažuriranja i gumb za ručno osvježavanje |
@@ -16,7 +21,11 @@ Dodir na mjerenje otvara tu postaju u aplikaciji. Dodir na radarsku sliku otvara
 
 Izvor: DHMZ. Widgeti samostalno čitaju [hrvatske postaje, tri prognoze i CAP](../../docs/SOURCES.md). Karte su izravno s [DHMZ-ova radara](https://meteo.hr/podaci.php?el=kompozit&param=radari&section=podaci_mjerenja). Widget smanjuje [najnoviji statični PNG](https://vrijeme.hr/kompozit-stat.png) sa skalom i izvornim oznakama. Vrijeme uz oznaku „Ažurirano” dolazi iz HTTP zaglavlja Last-Modified. Kad ga nema, oznaka „Preuzeto” prikazuje vrijeme dohvata. Termin samog mjerenja piše na slici. [Uvjeti korištenja DHMZ-a](https://meteo.hr/o_nama.php?section=naslovnica&param=uvjeti).
 
-Termini mjerenja i ažuriranja prikazani su po hrvatskom vremenu. Sat na vodoravnom widgetu koristi lokalno vrijeme uređaja. Prva dva dana prognoze odnose se na Zagreb ili naznačenu regiju. Sljedeća dva dana pokrivaju kopno ili Jadran. Pridruživanje postaja regijama dijeli se s aplikacijom u [regions.json](../../src/data/regions.json). Za nepoznatu regiju raspon ostaje prazan. Upozorenja obuhvaćaju Hrvatsku. Prikazuje se jedno upozorenje najveće ozbiljnosti s područjem i brojem preostalih. Prije odluka o sigurnosti otvori [sva službena upozorenja](https://meteo.hr/naslovnica-upozorenja-zupanije.php?tab=upozorenja).
+Datum i sat na oba widgeta sa satom prikazuje Androidov `TextClock` u vremenskoj zoni uređaja. Naziv dana u zaglavlju prati jezik uređaja. Sat se mijenja i bez interneta. Termini meteoroloških mjerenja, ažuriranja i prognoze odnose se na hrvatsko vrijeme. Nazivi dana u prognozi prate jezik widgeta.
+
+Prva dva dana prognoze odnose se na Zagreb ili naznačenu regiju. Sljedeća dva dana pokrivaju kopno ili Jadran. Pridruživanje postaja regijama dijeli se s aplikacijom u [regions.json](../../src/data/regions.json). Za nepoznatu regiju raspon ostaje prazan. Dnevne ikone koriste parametar `vrijeme` iz regionalnih prognoza. Simbol trenutačnog mjerenja dolazi iz `VrijemeZnak` ili, ako taj zapis nedostaje, iz opisa vremena. Vlastite ikone prate [DHMZ-ovu legendu](https://meteo.hr/prognoze.php?section=prognoze_model&param=meteoroloski_simboli). Crtica označava nedostupan podatak.
+
+Upozorenja obuhvaćaju Hrvatsku. Prikazuje se jedno upozorenje najveće ozbiljnosti s područjem i brojem preostalih. Prije odluka o sigurnosti otvori [sva službena upozorenja](https://meteo.hr/naslovnica-upozorenja-zupanije.php?tab=upozorenja).
 
 - Oznaka „Staro” pojavljuje se nakon dva sata od mjerenja ili 30 minuta od ažuriranja radara. Prognoze iz prethodnog dana ili preuzete prije više od 12 sati nose oznaku starosti. Rasponi se povezuju isključivo prema datumu.
 - Upozorenja se smatraju starima nakon 30 minuta bez dohvata ili 48 sati od izdavanja poruke. Jučerašnja poruka bez važećih upozorenja ne potvrđuje današnje stanje.
@@ -24,17 +33,22 @@ Termini mjerenja i ažuriranja prikazani su po hrvatskom vremenu. Sat na vodorav
 
 ## Rad u pozadini i HyperOS
 
+Widget traži lokaciju samo dok su njegove postavke otvorene. Prihvaća očitanje staro do dvije minute s prijavljenom nesigurnošću do 10 km. Traženje prestaje nakon 12 sekundi ili pri izlasku iz postavki. Najbliža postaja mora biti unutar 100 km. Prvo se uzimaju postaje iz zadnjeg dostupnog hrvatskog XML-a s koordinatama. Ako nema takvih zapisa, služi lokalni imenik postaja. Sprema se naziv postaje. Koordinate uređaja ne zapisuju se i odabrana se postaja tijekom putovanja ne mijenja automatski.
+
+Svaki widget ima [zaseban prikaz u izborniku](https://developer.android.com/develop/ui/views/appwidgets/previews) preko `previewLayout` i vektorsku ilustraciju preko `previewImage`. Pokretači koji prikazuju samo `initialLayout` vide odgovarajući raspored s praznim mjerenjima. Koji će prikaz odabrati i koliko će zadržati stare sličice ovisi o pokretaču i verziji HyperOS-a.
+
 AndroidX WorkManager dijeli jedan redoviti zadatak među svim widgetima. Traženi razmak je 15 minuta ako barem jedan widget koristi radar, inače 30 minuta. Android raspoređuje stvarno vrijeme izvršavanja ovisno o uvjetima na uređaju. Ručni zahtjev za radar poštuje razmak od minute. Ne koriste se pozadinski GPS, stalno pokrenuta usluga ni precizni alarmi. [Androidova pravila ažuriranja](https://developer.android.com/develop/ui/compose/glance/glance-app-widget).
 
 Na Xiaomi uređaju najprije probaj zadane postavke. Ako se vrijeme nakon duljeg mirovanja ne mijenja, provjeri dopušta li HyperOS aplikaciji prijenos podataka u pozadini. Xiaomi za takve slučajeve navodi [postavku baterije Bez ograničenja](https://www.mi.com/global/support/faq/details/KA-538010/). Neke verzije imaju i [Automatsko pokretanje u pozadini](https://www.mi.com/uk/support/faq/details/KA-507608/) pod dopuštenjima aplikacija. Pojedine stavke razlikuju se prema modelu. Promjene se mogu odraziti na potrošnju baterije.
 
 ### Provjera na telefonu
 
-1. Dodaj po jednu kopiju svakog widgeta te dodatni mali widget s drugom postajom. Promijeni jezik i prozirnost samo na drugom malom widgetu.
+1. Provjeri šest različitih prikaza u izborniku. Dodaj po jednu kopiju svakog widgeta te dodatni mali widget s drugom postajom. Pri postavljanju dopusti ili odbij lokaciju, provjeri ručni odabir i ponovno otvori postavke. Promijeni jezik i prozirnost samo na drugom malom widgetu.
 2. Promijeni širinu i visinu, tamnu temu sustava i veličinu teksta. Provjeri čitljivost na originalnom Xiaomi pokretaču.
 3. Dodirni mjerenje, sliku i gumb za osvježavanje. Provjeri odgovaraju li otvoreni zaslon i postaja odabiru.
 4. Nakon prvog uspješnog dohvata uključi način rada u zrakoplovu i dodirni osvježavanje. Provjeri zadržavanje stare snimke i vremena mjerenja. Vrati mrežu i ponovi dohvat.
 5. Usporedi termine prije i nakon mirovanja, zatim ponovno pokreni uređaj. Provjeri ostaju li odabiri odvojeni. Izbriši sve widgete i provjeri prestaje li redoviti rad.
+6. Na prikazu **Sat i prognoza** provjeri prijelaz u sljedeću minutu bez interneta. Usporedi četiri prognoze po datumu i području s aplikacijom. Provjeri prozirnost 0 %, 55 % i 100 %.
 
 ## Razvoj i provjere
 
@@ -47,4 +61,17 @@ kotlinc plugins/widgets/src/WidgetData.kt plugins/widgets/tests/WidgetDataTest.k
 java -jar /tmp/meteoradar-widget-test.jar
 ```
 
-Za dodatnu provjeru stvarnih XML datoteka proslijedi putanju mape kao argument iza naziva JAR-a. Očekivani nazivi odgovaraju izvornim adresama iz objekta Feed. Primjeri za testove ostaju u mapi tests i ne ulaze u APK.
+Za dodatnu provjeru stvarnih XML datoteka proslijedi putanju mape kao argument iza naziva JAR-a. Očekivani nazivi odgovaraju izvornim adresama iz objekta Feed. Podaci za testove ostaju u mapi tests i ne ulaze u APK.
+
+Provjera odabira najbliže postaje prihvaća i neobveznu putanju do datoteke `hrvatska_n.xml` iza naziva JAR-a.
+
+```sh
+kotlinc plugins/widgets/src/WidgetData.kt plugins/widgets/src/WidgetStations.kt plugins/widgets/tests/WidgetStationsTest.kt -include-runtime -d /tmp/meteoradar-stations.jar
+java -jar /tmp/meteoradar-stations.jar
+```
+
+Nakon Android prebuilda provjeri i stvorene XML resurse. Test provjerava veze na svih šest prikaza, odvojenost primjera od stvarnih vrijednosti i četiri stupca prognoze na widgetu sa satom.
+
+```sh
+node plugins/widgets/tests/WidgetLayoutsTest.cjs
+```

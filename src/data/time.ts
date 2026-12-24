@@ -15,6 +15,10 @@ export function zagrebDate(utc = Date.now()) {
   return new Date(utc + zagrebOffset(utc)).toISOString().slice(0, 10);
 }
 
+export function zagrebHour(utc: number) {
+  return new Date(utc + zagrebOffset(utc)).getUTCHours();
+}
+
 export function measurement(date: string, hour: string, eu = false): number {
   const parts = /^(\d{1,2})\.(\d{1,2})\.(\d{4})\.?$/.exec(date);
   if (!parts || !/^\d{1,2}$/.test(hour) || +hour > 23) throw Error('Invalid timestamp');

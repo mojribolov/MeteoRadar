@@ -23,7 +23,7 @@ import {
   Wind,
 } from 'lucide-react-native';
 import { type Station, type Day, forecastCondition, zagrebDate } from '../data';
-import { useHourly, type Hour } from '../data/useHourly';
+import type { Hourly, Hour } from '../data/useHourly';
 import { stationSky, windFrom } from '../data/stationInfo';
 import { condition, formatTime, temp, wind } from '../preferences';
 import { T, gold, marine, styles as s, useUI } from './theme';
@@ -99,9 +99,9 @@ function HourCard({
     </Pressable>
   );
 }
-function Hours({ st, force, sun }: { st: Station; force: number; sun?: ReturnType<typeof stationSky> }) {
+function Hours({ st, hourly, sun }: { st: Station; hourly: Hourly; sun?: ReturnType<typeof stationSky> }) {
   const { hr, p } = useUI();
-  const { hours, place, issued, loading, stale, failed } = useHourly(st, force);
+  const { hours, place, issued, loading, stale, failed } = hourly;
   const [picked, pick] = useState<number>();
   const [start, scroll] = useState(0);
   const { width: screenWidth, fontScale } = useWindowDimensions();
@@ -275,7 +275,7 @@ function Hours({ st, force, sun }: { st: Station; force: number; sun?: ReturnTyp
 export type OverviewProps = {
   st: Station;
   today?: Day;
-  force: number;
+  hourly: Hourly;
   fav: boolean;
   pending: boolean;
   star: () => void;
@@ -287,7 +287,7 @@ export type OverviewProps = {
 export function Overview({
   st,
   today,
-  force,
+  hourly,
   fav,
   star,
   search,
@@ -299,8 +299,7 @@ export function Overview({
   const { hr, p, wide } = useUI();
   const { width, fontScale } = useWindowDimensions();
   const tiny = width < 360 || fontScale > 1.18;
-  const skyAtReading =
-    sun && zagrebDate(st.at) === zagrebDate() ? sun : stationSky(st, zagrebDate(st.at));
+  const skyAtReading = sun && zagrebDate(st.at) === zagrebDate() ? sun : stationSky(st, zagrebDate(st.at));
   const night = !!skyAtReading && (st.at < skyAtReading.sunrise || st.at > skyAtReading.sunset);
   const place = /^(Zagreb|Split|Dubrovnik|Rijeka|Zadar|Pula|Osijek|Vukovar)-/.test(st.name)
     ? st.name.split('-')[0]
@@ -447,18 +446,16 @@ export function Overview({
                 {hr ? 'Radar oborina' : 'Rain radar'}
               </T>
               <T size={11} color="#3e657a">
-                {hr ? 'Animacija · DHMZ' : 'DHMZ animation'}
+                {hr ? 'Karta · DHMZ GIF' : 'Map · DHMZ GIF'}
               </T>
             </View>
-            <View
-              style={[s.center, { borderRadius: 23, width: 40, height: 40, backgroundColor: marine }]}
-            >
+            <View style={[s.center, { borderRadius: 23, width: 40, height: 40, backgroundColor: marine }]}>
               <Play size={22} fill={gold} color={gold} style={{ marginLeft: 2 }} />
             </View>
           </Pressable>
         </View>
       </View>
-      <Hours st={st} force={force} sun={sun} />
+      <Hours st={st} hourly={hourly} sun={sun} />
       {!!today && (
         <View
           style={[

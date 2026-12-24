@@ -270,7 +270,7 @@ export function Settings({
         </Card>
       )}
       <Card>
-        <Heading Icon={CloudSun}>MeteoRadar · 0.3.0</Heading>
+        <Heading Icon={CloudSun}>MeteoRadar · 0.4.0</Heading>
         <T regular color={c.muted}>
           {hr
             ? 'Neovisna aplikacija. Za službena upozorenja provjeri meteo.hr.'

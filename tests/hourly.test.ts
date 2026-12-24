@@ -41,7 +41,7 @@ const source =
       slot('08', 7, '-2.7', '42', '80', 'C0') +
       slot('09', 8, '-') +
       slot('10', 9, '4', '99', '105', 'X2') +
-      slot('01', 75),
+      slot('04', 75).replace(date, '27.12.2026.'),
   ) +
   town('ZRAČNA LUKA PULA', slot('07', 6, '9')) +
   '</sedamdana>';
@@ -181,4 +181,107 @@ test('only the next 48 full hours are visible even when all 72 hours are present
   assert.equal(local.hours[0].at, Date.parse('2026-12-24T06:00:00Z'));
   assert.equal(local.hours[47].at, Date.parse('2026-12-26T05:00:00Z'));
   assert.equal(local.failed, false);
+});
+
+test('all model times include past points and three- and six-hour samples only as published', async () => {
+  const leads = [
+    ...Array.from({ length: 78 }, (_, i) => i + 1),
+    ...Array.from({ length: 18 }, (_, i) => 81 + i * 3),
+    ...Array.from({ length: 6 }, (_, i) => 138 + i * 6),
+  ];
+  const rows = leads
+    .map((lead) => {
+      const local = lead + 1;
+      return slot(String(local % 24).padStart(2, '0'), lead).replace(
+        date,
+        24 + Math.floor(local / 24) + '.12.2026.',
+      );
+    })
+    .join('');
+  const xml = header + town('ZAGREB-MAKSIMIR', rows) + '</sedamdana>';
+  const parsed = parsePlace(readMeteogram(xml), place)!;
+  assert.equal(parsed.hours.length, 72);
+  assert.equal(parsed.later.length, 30);
+  const start = Date.parse('2026-12-24T00:00:00Z');
+  const client = hourlyClient(
+    storage(),
+    true,
+    async () => new Response(xml),
+    () => start + 70 * hour,
+  );
+  const result = await client.load(place);
+  assert.deepEqual(
+    result.samples.map((sample) => (sample.at - start) / hour),
+    leads,
+  );
+  assert.deepEqual(
+    result.hours.map((sample) => (sample.at - start) / hour),
+    [71, 72],
+  );
+  assert.deepEqual(client.view('No match').samples, []);
+});
+
+test('legacy offline forecast reuses all hours then fills missing outlook on the same issue', async () => {
+  const disk = storage();
+  const key = 'dhmz:hourly:v1:' + place;
+  const { issued, hours, later } = parsePlace(readMeteogram(source), place)!;
+  assert.equal(later.length, 1);
+  assert.equal(later[0].at, Date.parse('2026-12-27T03:00:00Z'));
+  disk.values.set(key, JSON.stringify({ issued, hours }));
+  const offline = async () => {
+    throw Error('offline');
+  };
+  let online = false;
+  const client = hourlyClient(
+    disk,
+    true,
+    async () => (online ? new Response(source) : offline()),
+    () => now,
+  );
+  const first = await client.load(place);
+  assert.equal(first.failed, true);
+  assert.deepEqual(first.samples, hours);
+  online = true;
+  const updated = await client.load(place, true);
+  assert.equal(updated.failed, false);
+  assert.equal(updated.issued, issued);
+  assert.deepEqual(updated.samples, hours.concat(later));
+  assert.deepEqual(updated.hours, first.hours);
+  const restart = hourlyClient(disk, true, offline, () => now);
+  assert.deepEqual((await restart.load(place)).samples, updated.samples);
+});
+
+test('invalid and duplicated later rows are skipped without changing valid hourly data', () => {
+  const outlook = slot('04', 75).replace(date, '27.12.2026.');
+  const xml = source.replace(
+    outlook,
+    [
+      slot('10', 74).replace(date, '27.12.2026.'),
+      outlook,
+      outlook,
+      slot('25', 76).replace(date, '27.12.2026.'),
+      slot('06', 77, '-').replace(date, '27.12.2026.'),
+      slot('01', 168).replace(date, '31.12.2026.'),
+      slot('07', 174).replace(date, '31.12.2026.'),
+    ].join(''),
+  );
+  const parsed = parsePlace(readMeteogram(xml), place)!;
+  assert.equal(parsed.hours.length, 4);
+  assert.deepEqual(
+    parsed.later.map((h) => h.at),
+    [Date.parse('2026-12-27T03:00:00Z'), Date.parse('2026-12-31T00:00:00Z')],
+  );
+});
+
+test('sparse forecast offsets follow elapsed time across both Zagreb clock changes', () => {
+  for (const [first, local, last, expected] of [
+    ['26.03.2026.', '02', '29.03.2026.', '2026-03-29T01:00:00Z'],
+    ['22.10.2026.', '03', '25.10.2026.', '2026-10-25T01:00:00Z'],
+  ]) {
+    const later = last.startsWith('29') ? '03' : '02';
+    const rows = slot(local, 1).replace(date, first) + slot(later, 73).replace(date, last);
+    const parsed = parsePlace(readMeteogram(header + town('A', rows) + '</sedamdana>'), 'A')!;
+    assert.equal(parsed.later[0].at, Date.parse(expected));
+    assert.equal(parsed.later[0].at - parsed.hours[0].at, 72 * hour);
+  }
 });

@@ -32,6 +32,11 @@ async function main() {
     console.log('Hourly forecast, scrolling and menu passed');
     await page.getByText('Danas', { exact: true }).click();
     await text('Zagreb · DHMZ');
+    assert.equal(await page.locator('[data-testid^="forecast-day-"]').count(), 7);
+    await page.getByTestId('forecast-day-6').click();
+    await text('DHMZ · model ažuriran');
+    await text('Raspon se odnosi na prikazane termine');
+    await page.getByTestId('forecast-day-6').click();
     await text('Sunce i Mjesec');
     await text('Mjerenja u blizini');
     await page.getByText('Upozorenja za Hrvatsku').click();

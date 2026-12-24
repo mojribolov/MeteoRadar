@@ -2,6 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { View, Pressable, Linking } from 'react-native';
 import { ChevronDown, ChevronUp, ShieldCheck, TriangleAlert } from 'lucide-react-native';
 import { type Station, type Weather, forecastFor, warningsFor, zagrebDate } from '../data';
+import { useHourly } from '../data/useHourly';
+import { weekFor } from '../data/week';
 import { stationSky } from '../data/stationInfo';
 import { formatTime, type Tab } from '../preferences';
 import { T, styles as s, useUI } from './theme';
@@ -107,22 +109,24 @@ export function WeatherView({
   const { p, wide } = useUI();
   const today = zagrebDate();
   const sun = useMemo(() => stationSky(st, today), [st, today]);
-  const days = forecastFor(data, st, p.lang);
+  const hourly = useHourly(st, force);
+  const regional = forecastFor(data, st, p.lang);
+  const days = weekFor(regional, hourly, p.lang, today);
   const overview = (
     <Overview
       st={st}
       pending={pending}
-      force={force}
+      hourly={hourly}
       star={star}
       fav={fav}
       refresh={refresh}
       search={() => go('locations')}
       radar={() => go('radar')}
       sun={sun}
-      today={days.find((day) => day.date === today)}
+      today={regional.find((day) => day.date === today)}
     />
   );
-  const forecast = <Outlook days={days} pending={pending} />;
+  const forecast = <Outlook key={st.name} days={days} pending={pending || hourly.loading} />;
   const alerts = pending && !data.alerts.length ? null : <Alerts data={data} />;
   const chart = <TemperatureChart days={days} />;
   const radar = <RadarView open={() => go('radar')} />;

@@ -12,7 +12,10 @@ export type Hour = {
   wind?: number;
 };
 export type Hourly = {
+  /** Upcoming hourly strip only. */
   hours: Hour[];
+  /** Original model times including elapsed slots and the coarser outlook. */
+  samples: Hour[];
   place?: string;
   issued?: number;
   stale: boolean;
@@ -42,7 +45,7 @@ export function forecastPlace(station: Pick<Station, 'name' | 'eu'>) {
   return aliases.get(station.name) ?? station.name.replace(/^(.+)-aerodrom$/, 'Zračna luka $1');
 }
 
-type Forecast = { issued: number; hours: Hour[] };
+type Forecast = { issued: number; hours: Hour[]; later: Hour[] };
 type Feed = { issued: number; xml: string };
 const parser = new XMLParser({ ignoreAttributes: false, parseTagValue: false, processEntities: false });
 
@@ -76,12 +79,21 @@ export function parsePlace(feed: Feed, place: string): Forecast | undefined {
       throw Error('Invalid place data');
     }
     const hours: Hour[] = [];
+    const later: Hour[] = [];
     let run: number | undefined;
     for (const row of Array.isArray(city.dan) ? city.dan : [city.dan]) {
-      // Beyond 72 h the service switches to wider intervals. Never interpolate them.
-      const lead = Number(row?.['@_leadtime']);
-      if (!Number.isInteger(lead) || lead < 1 || lead > 72) continue;
-      let at = measurement(row['@_datum'], row['@_sat']);
+      // Keep every published time through day seven, without synthesising missing hours.
+      if (!/^\d{1,3}$/.test(row?.['@_leadtime'])) continue;
+      const lead = Number(row['@_leadtime']);
+      if (lead < 1 || lead > 168) continue;
+      const coarse = lead > 72;
+      let at: number;
+      try {
+        at = measurement(row['@_datum'], row['@_sat']);
+      } catch (error) {
+        if (coarse) continue;
+        throw error;
+      }
       run ??= at - lead * HOUR;
       const expected = run + lead * HOUR;
       // The repeated Croatian autumn 02:00 is uniquely identified by its model lead.
@@ -91,8 +103,12 @@ export function parsePlace(feed: Feed, place: string): Forecast | undefined {
         measurement(row['@_datum'], '03') === at + 2 * HOUR
       )
         at = expected;
-      if (at !== expected || at <= (hours[hours.length - 1]?.at ?? 0))
+      const previous = later[later.length - 1] ?? hours[hours.length - 1];
+      if (at !== expected || at <= (previous?.at ?? 0)) {
+        // A bad outlook row must not invalidate an otherwise usable hourly forecast.
+        if (coarse) continue;
         throw Error('Invalid meteogram sequence');
+      }
       if (!/^[+-]?\d+(?:\.\d+)?$/.test(row.t_2m)) continue;
       const temp = Number(row.t_2m);
       if (temp < -95 || temp > 65) continue;
@@ -108,10 +124,11 @@ export function parsePlace(feed: Feed, place: string): Forecast | undefined {
       // The number encodes a category of wind strength, not a velocity in m/s.
       const wind = /^(?:((?:N|S)?[EW]|N|S)[1-4]|(C)0)$/.exec(row.vjetar);
       if (wind) hour.direction = wind[1] || wind[2];
-      hours.push(hour);
+      if (coarse) later.push(hour);
+      else hours.push(hour);
     }
     if (!hours.length) throw Error('Missing valid hours');
-    return { issued: feed.issued, hours };
+    return { issued: feed.issued, hours, later };
   }
 }
 
@@ -120,16 +137,13 @@ interface Persistence {
   setItem(key: string, value: string): Promise<unknown>;
 }
 
-function validForecast(value: Forecast) {
+function validRows(rows: Hour[], after = 0) {
   return (
-    Number.isFinite(value?.issued) &&
-    Array.isArray(value.hours) &&
-    value.hours.length > 0 &&
-    value.hours.length <= 72 &&
-    value.hours.every(
+    Array.isArray(rows) &&
+    rows.every(
       (h, i) =>
         Number.isFinite(h?.at) &&
-        h.at > (value.hours[i - 1]?.at ?? 0) &&
+        h.at > (rows[i - 1]?.at ?? after) &&
         Number.isFinite(h.temp) &&
         h.temp >= -95 &&
         h.temp <= 65 &&
@@ -142,7 +156,27 @@ function validForecast(value: Forecast) {
   );
 }
 
-export const emptyHourly: Hourly = { hours: [], stale: false, loading: false, failed: false };
+// The original v1 cache only stored the first 72 hours. Reuse them while offline.
+function restoreForecast(value: Forecast): Forecast | undefined {
+  if (
+    !Number.isFinite(value?.issued) ||
+    !value.hours?.length ||
+    value.hours.length > 72 ||
+    !validRows(value.hours)
+  )
+    return;
+  const { issued, hours, later } = value;
+  const validLater = later?.length <= 96 && validRows(later, hours[hours.length - 1].at);
+  return { issued, hours, later: validLater ? later : [] };
+}
+
+export const emptyHourly: Hourly = {
+  hours: [],
+  samples: [],
+  stale: false,
+  loading: false,
+  failed: false,
+};
 export function hourlyClient(
   storage: Persistence,
   web: boolean,
@@ -152,6 +186,7 @@ export function hourlyClient(
   const memory = new Map<string, Forecast>();
   let feed: Feed | undefined;
   const missing = new Set<string>();
+  const checked = new Set<string>();
   let refreshAt = 0;
   let pending: Promise<void> | undefined;
   let failed = false;
@@ -162,7 +197,16 @@ export function hourlyClient(
     const time = now();
     const hours = data?.hours.filter((h) => h.at > time).slice(0, 48) ?? [];
     const stale = !!data && (data.issued < time - 12 * HOUR || data.issued > time + 300_000);
-    return { place: data ? place : undefined, issued: data?.issued, hours, stale, loading, failed };
+    const samples = data ? data.hours.concat(data.later) : [];
+    return {
+      place: data ? place : undefined,
+      issued: data?.issued,
+      hours,
+      samples,
+      stale,
+      loading,
+      failed,
+    };
   }
 
   async function fetchFeed() {
@@ -176,6 +220,7 @@ export function hourlyClient(
       if (next.issued > now() + 300_000 || next.issued < (feed?.issued ?? 0)) throw Error('Issue time');
       feed = next;
       missing.clear();
+      checked.clear();
       failed = false;
       refreshAt = now() + HOUR;
     } catch {
@@ -194,8 +239,8 @@ export function hourlyClient(
     if (!memory.has(place) && !missing.has(place)) {
       try {
         const raw = await storage.getItem(key(place));
-        const value = raw && JSON.parse(raw);
-        if (value && validForecast(value) && value.issued <= now() + 300_000 && !memory.has(place)) {
+        const value = raw && restoreForecast(JSON.parse(raw));
+        if (value && value.issued <= now() + 300_000 && !memory.has(place)) {
           memory.set(place, value);
         }
       } catch {
@@ -209,7 +254,10 @@ export function hourlyClient(
         pending = undefined;
       }));
     }
-    if (feed && (!prior || prior.issued !== feed.issued)) {
+    if (
+      feed &&
+      (!prior || prior.issued !== feed.issued || (!prior.later.length && !checked.has(place)))
+    ) {
       if (missing.has(place)) return { ...view(place), failed: !!prior || failed };
       try {
         if (prior && prior.issued > feed.issued) throw Error('Older forecast');
@@ -218,6 +266,7 @@ export function hourlyClient(
           missing.add(place);
           return { ...view(place), failed: !!prior || failed };
         }
+        checked.add(place);
         memory.set(place, parsed);
         // Only persist the selected forecast, never the multi-megabyte national XML.
         await storage.setItem(key(place), JSON.stringify(parsed)).catch(() => undefined);

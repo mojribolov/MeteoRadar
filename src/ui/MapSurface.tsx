@@ -28,7 +28,7 @@ export function MapSurface({ html, title }: { html: string; title: string }) {
       source={source}
       accessibilityLabel={title}
       originWhitelist={['*']}
-      applicationNameForUserAgent="MeteoRadar/0.3.0 (hr.rasodigital.meteoradar; github.com/mojribolov/MeteoRadar)"
+      applicationNameForUserAgent="MeteoRadar/0.4.0 (hr.rasodigital.meteoradar; github.com/mojribolov/MeteoRadar)"
       allowFileAccess={false}
       allowFileAccessFromFileURLs={false}
       allowUniversalAccessFromFileURLs={false}

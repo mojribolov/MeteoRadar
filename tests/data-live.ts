@@ -1,5 +1,6 @@
 /** Optional integration check. Run explicitly, not as part of the offline test suite. */
-import { readMeteogram, meteogramUrl, parsePlace, forecastPlace } from '../src/data/hourly';
+import { weekFor } from '../src/data/week';
+import { emptyHourly, readMeteogram, meteogramUrl, parsePlace, forecastPlace } from '../src/data/hourly';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseFeed, sources, type Feed } from '../src/data/xml';
@@ -22,7 +23,7 @@ async function check() {
       hourly = readMeteogram((await read(meteogramUrl)).toString('utf8'));
       const sample = parsePlace(hourly, 'Zagreb-Maksimir');
       if (!sample?.hours.length) throw Error('Nedostaje prognoza po satima za Zagreb-Maksimir');
-      return sample.hours.length + ' h · ' + new Date(sample.issued).toISOString();
+      return sample.hours.length + ' h + ' + sample.later.length + ' termina · ' + new Date(sample.issued).toISOString();
     }
     if (key === 'gif') {
       const buf = await read('https://vrijeme.hr/anim_kompozit.gif');
@@ -44,13 +45,25 @@ async function check() {
   });
   const result = snapshot(store, [], false);
   const local = result.stations.filter(s => !s.eu);
-  if (hourly) {
-    const feed = hourly;
-    const matched = local.filter(st => parsePlace(feed, forecastPlace(st)!));
-    console.log('S meteogramom', matched.length, '/', local.length);
+  let matched = 0;
+  let complete = 0;
+  const missing: string[] = [];
+  for (const station of local) {
+    const place = forecastPlace(station);
+    const model = hourly && place ? parsePlace(hourly, place) : undefined;
+    if (model) matched++;
+    const days = weekFor(forecastFor(result, station, 'hr'), model ? {
+      ...emptyHourly, place, issued: model.issued, samples: model.hours.concat(model.later),
+    } : emptyHourly, 'hr');
+    if (days.every(day => day.max !== undefined)) complete++;
+    if (days.every(day => day.max === undefined)) missing.push(station.name);
+    if (station.name === 'Zagreb-Maksimir' && !days[6].model) {
+      console.error('Nedostaju termini sedmog dana za Zagreb-Maksimir');
+      process.exitCode = 1;
+    }
   }
-  const missing = local.filter(s => !forecastFor(result, s, 'hr').length);
-  if (missing.length) console.warn('Postaje bez prognoze', missing.map(s => s.name));
+  console.log('S meteogramom', matched, '/', local.length, '· sedam dana', complete, '/', local.length);
+  if (missing.length) console.warn('Postaje bez prognoze', missing);
   if (result.alertsStale) console.warn('Aktualnost upozorenja nije potvrđena.');
   if (local.some(s => s.stale)) console.warn('Hrvatska mjerenja su zastarjela.');
 }

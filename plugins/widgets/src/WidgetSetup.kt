@@ -188,6 +188,10 @@ class WidgetSetup : Activity() {
         }
         if (clock) label(t("Za potpuno prozirnu pozadinu postavi 100 %.",
             "Set 100% for a fully transparent background."), 0)
+        if (Kind.entries.any { it.provider.name == provider.className && it.days }) {
+            label(t("Sedam dana · Najniža / najviša temperatura. Zvjezdica označava raspon dostupnih termina modela za mjesto. Ostali dani prikazuju regionalnu prognozu.",
+                "Seven days · Low / high. An asterisk marks the range of available local model times. Other days show the regional forecast."))
+        }
         label(t("Izvor: DHMZ", "Source: DHMZ") + "   ·   meteo.hr")
         save = button(t("Spremi widget", "Save widget")).apply {
             setTextColor(Color.parseColor("#091E32"))

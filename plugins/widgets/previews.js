@@ -20,6 +20,7 @@ function icon(name, x, y, width) {
 }
 // Compact monoline lettering for legacy vector previews. No embedded font.
 const glyphs = {
+  O: 'M0,4C0,-1.4 5,-1.4 5,4C5,9.4 0,9.4 0,4',
   P: 'M0,8V0H3A2.1,2.1 0 1,1 3,4.2H0', R: 'M0,8V0H3A2.1,2.1 0 1,1 3,4.2H0M2.4,4.2L5.5,8',
   I: 'M2.5,0V8', M: 'M0,8V0L2.5,5L5,0V8', J: 'M5,0V5.5A2.5,2.5 0 0,1 0,5.5', E: 'M5,0H0V8H5M0,4H4',
   U: 'M0,0V5.5A2.5,2.5 0 0,0 5,5.5V0', L: 'M0,0V8H5', A: 'M0,8L2.5,0L5,8M1,5H4',
@@ -45,10 +46,22 @@ const scope = [46, 31, 16].map(r => line(circle(50, 50, r), '#537EA1')).join('')
   line('M50,50L90,27', '#78F2D1', 2) + fill(circle(50, 50, 3), white) +
   fill(circle(66, 26, 3) + circle(33, 54, 4), '#68E2CF') + fill(circle(72, 64, 3), gold);
 const previewRadar = () => vector(100, 100, scope);
-const days = ['DANAS', 'SUTRA', 'SUB', 'NED'];
-const ranges = ['8°/14°', '6°/12°', '8°/13°', '9°/16°'];
-const symbols = ['partly', 'rain', 'cloud', 'sun'];
+const days = ['DANAS', 'SUTRA', 'SUB', 'NED', 'PON', 'UTO', 'SRI'];
+const ranges = ['8°/14°', '6°/12°', '8°/13°', '9°/16°', '8°/14°', '6°/14°', '6°/12°'];
+const symbols = ['partly', 'rain', 'cloud', 'sun', 'mostly_clear', 'showers', 'cloud'];
 const heights = { Small: 148, Clock: 66, Details: 148, Overview: 286, ForecastClock: 222, Radar: 222 };
+function week(y, height) {
+  let art = '';
+  for (let i = 0; i < days.length; i++) {
+    const x = 33 + i * 41;
+    const size = height > 70 ? 31 : 23;
+    if (i) art += line(`M${x - 20},${y}v${height}`, '#437499');
+    art += text(days[i], x - days[i].length * 3, y + 3, 6, muted) +
+      icon(symbols[i], x - size / 2, y + (height - size) / 2, size) +
+      text(ranges[i], x - 15, y + height - 11, 6.5);
+  }
+  return art;
+}
 function previewImage(type) {
   const w = type === 'Small' ? 148 : 312, h = heights[type];
   let art = fill(`M20,0H${w - 20}Q${w},0 ${w},20V${h - 20}Q${w},${h} ${w - 20},${h}H20Q0,${h} 0,${h - 20}V20Q0,0 20,0Z`, '#103854');
@@ -66,25 +79,19 @@ function previewImage(type) {
     art += text('24.12.', 17, 15, 10) + text('06:06', 74, 39, 38, white, 0.48);
     art += text('PULA', 17, 101, 14) + text('12°', 210, 94, 21, white, 0.8) + icon('partly', 266, 86, 34);
     art += line('M14,128H298', muted);
-    for (let i = 0; i < 4; i++) {
-      const x = 48 + i * 72;
-      if (i) art += line(`M${x - 36},137V208`, '#437499');
-      art += text(days[i], x - days[i].length * 4, 140, 8, muted) + text(ranges[i], x - 24, 158, 10);
-      art += icon(symbols[i], x - 16, 177, 32);
-    }
+    art += week(134, 76);
   } else {
     art += text('PULA', 16, 14, 12) + icon('partly', 11, 34, 41) + text('12°', 60, 42, 24, gold);
     art += icon('wind', 171, 40, 27) + text('8', 205, 48, 11) + line('M227,49H289M227,58H273', muted, 3);
     if (type === 'Overview') {
       art += group(156, 82, 1.4, scope);
-      for (let i = 0; i < 4; i++) {
-        art += text(days[i], 16, 97 + i * 32, 9, muted) + text(ranges[i], 76, 97 + i * 32, 11);
+      for (let i = 0; i < days.length; i++) {
+        const y = 81 + i * 21;
+        art += text(days[i], 16, y + 6, 8, muted) + icon(symbols[i], 62, y, 18) + text(ranges[i], 90, y + 5, 10);
       }
       art += line('M16,252L26,234L36,252ZM26,242V246M26,249V249.1', gold, 2) + line('M47,245H255', gold, 3);
     } else {
-      for (let i = 0; i < 4; i++) {
-        art += text(days[i], 16 + i * 72, 94, 9, muted) + text(ranges[i], 16 + i * 72, 113, 11);
-      }
+      art += week(80, 57);
     }
   }
   return vector(w, h, art);

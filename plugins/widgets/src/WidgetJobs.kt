@@ -28,6 +28,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
+import org.json.JSONArray
 import org.json.JSONObject
 import hr.rasodigital.meteoradar.R
 
@@ -133,7 +134,7 @@ private fun download(feed: Feed): Download {
         conn.connectTimeout = 6500
         conn.readTimeout = 8000
         conn.useCaches = false
-        conn.setRequestProperty("User-Agent", "MeteoRadar/0.1 (Android widget)")
+        conn.setRequestProperty("User-Agent", "MeteoRadar/0.4 (Android widget)")
         require(conn.responseCode == 200)
         val max = if (feed == Feed.RADAR) 2_000_000 else 512_000
         val bytes = ByteArrayOutputStream()
@@ -193,6 +194,34 @@ private fun saveRadar(file: AtomicFile, item: Download, now: Long): RadarFrame {
     return frame
 }
 
+// Store only the compact model summaries. One snapshot serves all widget IDs,
+// including a widget switched to another station during the refresh interval.
+private fun Data.weekSummary(): String {
+    val days = JSONObject()
+    for ((key, range) in forecast) {
+        days.put(key, JSONArray().put(range.low).put(range.high).put(range.symbol?.code ?: 0))
+    }
+    return JSONObject().put("published", published).put("days", days).toString()
+}
+
+private fun readWeek(saved: String?, now: Long): Data? = runCatching {
+    val item = JSONObject(saved ?: return null)
+    val published = item.getLong("published")
+    require(published in 1L..now + 5 * MINUTE)
+    val days = item.getJSONObject("days")
+    require(days.length() in 1..2048)
+    val forecast = mutableMapOf<String, Temperatures>()
+    for (key in days.keys()) {
+        val values = days.getJSONArray(key)
+        val low = values.getDouble(0)
+        val high = values.getDouble(1)
+        val code = values.getInt(2)
+        require(low in -95.0..65.0 && high in low..65.0 && code in 0..42)
+        forecast[key] = Temperatures(low, high, if (code == 0) null else WeatherSymbol(code, false))
+    }
+    Data(published = published, forecast = forecast)
+}.getOrNull()
+
 class WidgetJob(c: Context, params: WorkerParameters) : Worker(c, params) {
     // Periodic and user-initiated work share a lock and cache across all widget IDs.
     // No network constraint: offline runs must still mark old readings as stale.
@@ -214,14 +243,16 @@ class WidgetJob(c: Context, params: WorkerParameters) : Worker(c, params) {
         val manual = inputData.getBoolean("manual", false)
         val records = mutableMapOf<Feed, Data>()
         val failed = mutableSetOf<Feed>()
+        val daily = widgets.filterValues { it.days }
+        var model = if (daily.isEmpty()) null else readWeek(cache.getString("WEEK.summary", null), now)
         var frame = if (Feed.RADAR in feeds) readRadar(radarFile) else null
         for (feed in feeds.filterNot { it == Feed.RADAR }) {
             val saved = cache.getString(feed.name, null) ?: continue
             runCatching { parseFeed(feed, saved) }.getOrNull()?.let { records[feed] = it }
         }
-        fun display() {
-            val renderer = WidgetRenderer(c, records, frame, connected, failed)
-            widgets.forEach { (id, kind) ->
+        fun display(targets: Map<Int, Kind> = widgets) {
+            val renderer = WidgetRenderer(c, records, frame, connected, failed, model)
+            targets.forEach { (id, kind) ->
                 try {
                     renderer.render(id, kind)
                 } catch (e: Exception) {
@@ -263,6 +294,24 @@ class WidgetJob(c: Context, params: WorkerParameters) : Worker(c, params) {
             }
         }
         if (attempted) display()
+        // Publish the ordinary observations and radar before the larger optional
+        // transfer. A failure never removes valid days or blocks other widgets.
+        val lastAttempt = cache.getLong("WEEK.attempted", 0L)
+        if (daily.isNotEmpty() && !isStopped && now - lastAttempt !in 0L until 180 * MINUTE) {
+            cache.edit().putLong("WEEK.attempted", now).apply()
+            try {
+                val stations = c.regions().keys + daily.keys.mapNotNull { c.prefs().getString("$it.station", null) }
+                val next = downloadWeek(stations)
+                require(next.forecast.isNotEmpty() && next.published >= (model?.published ?: 0L))
+                cache.edit().putString("WEEK.summary", next.weekSummary())
+                    .putLong("WEEK.fetched", System.currentTimeMillis()).putBoolean("WEEK.failed", false).apply()
+                model = next
+            } catch (e: Exception) {
+                cache.edit().putBoolean("WEEK.failed", true).apply()
+                Log.w("MeteoRadar", "Week: ${e.javaClass.simpleName}")
+            }
+            if (!isStopped) display(daily)
+        }
         Result.success()
     }
 }

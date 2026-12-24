@@ -19,7 +19,8 @@ internal class WidgetRenderer(
     private val data: Map<Feed, Data>,
     private val radar: RadarFrame?,
     private val online: Boolean,
-    private val failed: Set<Feed>
+    private val failed: Set<Feed>,
+    private val model: Data?
 ) {
     private val prefs = context.prefs()
     private val regions = context.regions()
@@ -98,16 +99,15 @@ internal class WidgetRenderer(
                 else -> ""
             }
             val stamp = if (reading != null) timestamp(measured) else ""
-            text(R.id.mr_stamp, "$source  $note $stamp".trim(), if (note.isBlank()) muted else warning)
             val suffix = if (units == 2 && reading?.temperature != null) "F" else ""
-            text(R.id.mr_temp, temp(reading?.temperature) + suffix, if (clockForecast) main else accent)
+            val value = temp(reading?.temperature) + suffix
+            text(R.id.mr_temp, value, if (clockForecast) main else accent)
+            views.setContentDescription(R.id.mr_temp, "$value · $source $stamp")
             val (fallback, translated) = condition(reading?.condition.orEmpty(), measured)
             val icon = reading?.symbol?.let { symbolIcon(it) } ?: fallback
             val condition = if (en) translated else reading?.condition.orEmpty()
-            if (kind != Kind.CLOCK) {
-                views.setImageViewResource(R.id.mr_icon, icon)
-                views.setContentDescription(R.id.mr_icon, condition.ifEmpty { missing })
-            }
+            views.setImageViewResource(R.id.mr_icon, icon)
+            views.setContentDescription(R.id.mr_icon, condition.ifEmpty { symbolDescription(reading?.symbol, en) ?: missing })
             if (kind != Kind.SMALL && !clockForecast) text(R.id.mr_condition, condition.ifEmpty { "–" })
             if (kind.days && !clockForecast) {
                 val wind = reading?.wind?.let {
@@ -120,62 +120,69 @@ internal class WidgetRenderer(
                 val humidity = reading?.humidity?.let { "$it%" } ?: "–"
                 text(R.id.mr_wind, t("Vlaga ", "Humidity ") + "$humidity · $wind", muted)
             }
+            var old = false
             if (kind != Kind.CLOCK) {
                 val region = regions[station].orEmpty()
-                val coast = region.endsWith("Jadran")
-                val broad = if (coast) "More" else "Kopno"
-                val area = when (region) {
-                    "sredisnja" -> t("Sred. HR", "Central HR")
-                    "istocna" -> t("Ist. HR", "East HR")
-                    "gorska" -> t("Gorska HR", "Highlands")
-                    "unutrasnjost Dalmacije" -> t("Dal. zagora", "Dalmatian hinterland")
-                    "sjeverni Jadran" -> t("Sjev. Jadran", "N. Adriatic")
-                    "srednji Jadran" -> t("Sr. Jadran", "Mid Adriatic")
-                    "juzni Jadran" -> t("Juž. Jadran", "S. Adriatic")
-                    else -> region.ifEmpty { "–" }
-                }
-                val longRange = if (coast) t("Jadran", "Coast") else t("Kopno", "Inland")
-                val forecasts = listOf(Feed.TODAY, Feed.TOMORROW, Feed.OUTLOOK, Feed.OUTLOOK)
-                val dayIds = intArrayOf(R.id.mr_day0, R.id.mr_day1, R.id.mr_day2, R.id.mr_day3)
-                val rangeIds = intArrayOf(R.id.mr_range0, R.id.mr_range1, R.id.mr_range2, R.id.mr_range3)
-                val iconIds = intArrayOf(R.id.mr_symbol0, R.id.mr_symbol1, R.id.mr_symbol2, R.id.mr_symbol3)
+                val broad = if (region.endsWith("Jadran")) "More" else "Kopno"
+                val days = intArrayOf(R.id.mr_day0, R.id.mr_day1, R.id.mr_day2, R.id.mr_day3,
+                    R.id.mr_day4, R.id.mr_day5, R.id.mr_day6)
+                val ranges = intArrayOf(R.id.mr_range0, R.id.mr_range1, R.id.mr_range2, R.id.mr_range3,
+                    R.id.mr_range4, R.id.mr_range5, R.id.mr_range6)
+                val icons = intArrayOf(R.id.mr_symbol0, R.id.mr_symbol1, R.id.mr_symbol2, R.id.mr_symbol3,
+                    R.id.mr_symbol4, R.id.mr_symbol5, R.id.mr_symbol6)
                 val locale = if (en) Locale.ENGLISH else Locale.forLanguageTag("hr")
-                var old = false
-                for (n in 0 until if (kind.days) 4 else 1) {
+                val weekday = format("EEE", locale)
+                val today = dayKey.format(Date(now))
+                val savedWeek = context.cache().getBoolean("WEEK.failed", false)
+                val modelOld = model == null || now - model.published !in -5 * MINUTE..720 * MINUTE
+                for (n in 0 until if (kind.days) 7 else 1) {
                     val day = localDate(n, now)
-                    val key = if (n < 2) region else broad
-                    val dateKey = "$key/${dayKey.format(day)}"
-                    // After midnight yesterday's "tomorrow" can still cover today's
-                    // date. Keep the area and date exact, and flag the older issue.
-                    val feed = listOf(forecasts[n], Feed.TOMORROW, Feed.TODAY).filter {
-                        data[it]?.forecast?.containsKey(dateKey) == true
-                    }.maxByOrNull { data[it]?.published ?: 0L } ?: forecasts[n]
-                    val range = if (region.isNotEmpty()) data[feed]?.forecast?.get(dateKey) else null
-                    val fetched = context.cache().getLong("$feed.fetched", 0L)
+                    val date = dayKey.format(day)
+                    // Match by date, including an outlook issued before midnight.
+                    val areas = if (n < 2) listOf(region, broad) else listOf(broad)
+                    val regional = if (region.isEmpty()) null else areas.firstNotNullOfOrNull { area ->
+                        listOf(Feed.TODAY, Feed.TOMORROW, Feed.OUTLOOK).mapNotNull { feed ->
+                            data[feed]?.forecast?.get("$area/$date")?.let { Triple(feed, area, it) }
+                        }.maxByOrNull { data[it.first]?.published ?: 0L }
+                    }
+                    val feed = regional?.first
                     val issued = data[feed]?.published ?: 0L
-                    val issuedToday = dayKey.format(Date(issued)) == dayKey.format(Date(now))
-                    if (range != null && (!issuedToday || now - fetched !in 0L..720 * MINUTE || feed in failed)) old = true
+                    val fetched = context.cache().getLong("$feed.fetched", 0L)
+                    val regionalOld = today != dayKey.format(Date(issued)) || now - fetched !in 0L..720 * MINUTE
+                    val sampled = if (kind.days) model?.forecast?.get("$station/$date") else null
+                    val useModel = sampled != null && (regional == null || (regionalOld && !modelOld))
+                    val range = if (useModel) sampled else regional?.third
+                    val outdated = range != null && if (useModel) modelOld else regionalOld
+                    old = old || outdated
+                    val area = if (useModel) {
+                        val place = modelPlace(station)
+                        t("Raspon termina modela za $place", "Model time range for $place") +
+                            if (savedWeek) " · $saved" else ""
+                    } else regional?.second.orEmpty()
                     if (kind.days) {
                         val dayLabel = when (n) {
                             0 -> t("Danas", "Today")
-                            1 -> t("Sutra", "Tomorrow")
-                            else -> format(if (clockForecast) "EEEE" else "EEE", locale).format(day)
+                            1 -> t("Sutra", "Tmrw")
+                            else -> weekday.format(day).trimEnd('.').replaceFirstChar { it.titlecase(locale) }
                         }
-                        text(dayIds[n], if (clockForecast && !en) dayLabel.lowercase(locale) else dayLabel,
-                            if (clockForecast) main else muted)
-                        if (clockForecast) {
-                            val symbol = range?.symbol
-                            views.setImageViewResource(iconIds[n], symbolIcon(symbol))
-                            views.setContentDescription(iconIds[n], symbolDescription(symbol, en) ?: missing)
-                        }
+                        text(days[n], dayLabel + if (useModel) "*" else "", if (outdated) warning else main)
+                        val symbol = range?.symbol
+                        views.setImageViewResource(icons[n], symbolIcon(symbol))
+                        views.setContentDescription(icons[n], symbolDescription(symbol, en) ?: missing)
                     }
-                    val rangeText = range?.let { "${temp(it.low)} / ${temp(it.high)}" } ?: "–"
-                    text(rangeIds[n], rangeText)
+                    val sep = if (kind == Kind.SMALL || kind == Kind.OVERVIEW) " / " else "/"
+                    val rangeText = range?.let { "${temp(it.low)}$sep${temp(it.high)}" } ?: "–"
+                    text(ranges[n], rangeText, if (outdated) warning else main)
+                    views.setContentDescription(ranges[n], if (range == null) missing else "$area · $rangeText")
                 }
-                val heading = if (old) t("Stara prognoza", "Old forecast") else t("Prognoza", "Forecast")
-                val areas = if (kind.days && region.isNotEmpty()) "1–2 $area    3–4 $longRange" else area
-                text(R.id.mr_region, "$heading · $areas", if (old) warning else muted)
             }
+            // No permanent metadata row. Only exceptional states share the station label.
+            val status = when {
+                note == missing || note == stale -> note
+                old -> t("Stara prognoza", "Old forecast")
+                else -> note
+            }
+            if (status.isNotEmpty()) text(R.id.mr_station, "$station · $status", warning)
         }
 
         if (kind == Kind.OVERVIEW) {
@@ -230,17 +237,33 @@ internal class WidgetRenderer(
         AppWidgetManager.getInstance(context).updateAppWidget(id, views)
     }
 
-    // Same DHMZ legend as src/data/conditions.ts. Never infer a daily symbol from temperatures.
-    private fun symbolIcon(symbol: WeatherSymbol?): Int = when (symbol?.code) {
-        1 -> if (symbol.night) R.drawable.mr_moon else R.drawable.mr_sun
-        2, 3 -> if (symbol.night) R.drawable.mr_partly_night else R.drawable.mr_partly
-        4, 5, 6 -> R.drawable.mr_cloud
-        in 7..11 -> R.drawable.mr_mist
-        in 12..14, in 26..28, 39, 42 -> R.drawable.mr_rain
-        in 15..18, 25, in 29..32 -> R.drawable.mr_storm
-        in 19..21, in 33..35 -> R.drawable.mr_sleet
-        in 22..24, in 36..38, 40, 41 -> R.drawable.mr_snow
-        else -> R.drawable.mr_none
+    // DHMZ legend 1–42, shared by regional forecasts and station symbols.
+    // The "n" suffix takes priority over the clock, including near sunrise.
+    private fun symbolIcon(symbol: WeatherSymbol?): Int {
+        fun sky(day: Int, night: Int) = if (symbol?.night == true) night else day
+        return when (symbol?.code) {
+            1 -> sky(R.drawable.mr_sun, R.drawable.mr_moon)
+            2 -> sky(R.drawable.mr_mostly_clear, R.drawable.mr_mostly_clear_night)
+            3 -> sky(R.drawable.mr_partly, R.drawable.mr_partly_night)
+            4 -> sky(R.drawable.mr_mostly_cloudy, R.drawable.mr_mostly_cloudy_night)
+            5 -> R.drawable.mr_cloud_light
+            6 -> R.drawable.mr_cloud
+            8, 9 -> sky(R.drawable.mr_mist_clear, R.drawable.mr_mist_clear_night)
+            7, 10, 11 -> R.drawable.mr_mist
+            in 12..14 -> sky(R.drawable.mr_showers, R.drawable.mr_showers_night)
+            15, 29 -> R.drawable.mr_thunder
+            in 16..18, in 30..32 -> R.drawable.mr_storm
+            in 19..21, in 33..35 -> R.drawable.mr_sleet
+            in 22..24 -> sky(R.drawable.mr_snow_showers, R.drawable.mr_snow_showers_night)
+            25 -> R.drawable.mr_snow_storm
+            26 -> R.drawable.mr_drizzle
+            27 -> R.drawable.mr_rain
+            28 -> R.drawable.mr_downpour
+            in 36..38 -> R.drawable.mr_snow
+            39, 42 -> R.drawable.mr_mist_rain
+            40, 41 -> R.drawable.mr_mist_snow
+            else -> R.drawable.mr_none
+        }
     }
 
     private fun symbolDescription(symbol: WeatherSymbol?, en: Boolean): String? {
@@ -250,13 +273,21 @@ internal class WidgetRenderer(
             2 -> t("Pretežno vedro", "Mostly clear")
             3 -> t("Umjereno oblačno", "Partly cloudy")
             4 -> t("Pretežno oblačno", "Mostly cloudy")
-            5, 6 -> t("Oblačno", "Cloudy")
-            in 7..11 -> t("Magla", "Fog")
-            in 12..14, in 26..28 -> t("Kiša", "Rain")
+            5 -> t("Svijetla naoblaka", "Bright overcast")
+            6 -> t("Oblačno", "Overcast")
+            7, 11 -> t("Magla i oblaci", "Fog and clouds")
+            8 -> t("Magla uz vedro nebo", "Fog with clear skies")
+            9 -> t("Magla uz malo oblaka", "Fog and some clouds")
+            10 -> t("Magla", "Fog")
+            12, 26 -> t("Malo kiše", "Light rain")
+            13, 27 -> t("Kiša", "Rain")
+            14, 28 -> t("Obilnija kiša", "Heavier rain")
             15, 29 -> t("Moguća grmljavina", "Possible thunder")
             in 16..18, in 30..32 -> t("Kiša, moguća grmljavina", "Rain, possible thunder")
             in 19..21, in 33..35 -> t("Kiša i snijeg", "Rain and snow")
-            in 22..24, in 36..38 -> t("Snijeg", "Snow")
+            22, 36 -> t("Malo snijega", "Light snow")
+            23, 37 -> t("Snijeg", "Snow")
+            24, 38 -> t("Obilniji snijeg", "Heavier snow")
             25 -> t("Snijeg, moguća grmljavina", "Snow, possible thunder")
             39 -> t("Magla i kiša", "Fog and rain")
             40 -> t("Magla i snijeg", "Fog and snow")
@@ -266,24 +297,35 @@ internal class WidgetRenderer(
         }
     }
 
+    // Only used as an icon fallback when the station has no usable VrijemeZnak.
     private fun condition(raw: String, time: Long): Pair<Int, String> {
         val value = raw.lowercase(Locale.forLanguageTag("hr"))
+        val snow = "snijeg" in value || "snjež" in value || "snijež" in value
+        val rain = "kiš" in value || "pljus" in value || "rosulj" in value
+        val fog = "magl" in value
+        val thunder = "grmlj" in value || "oluja" in value
+        fun bySky(code: Int): Int {
+            val hour = format("HH").format(Date(time)).toInt()
+            return symbolIcon(WeatherSymbol(code, night = hour !in 6..19))
+        }
         return when {
-            "grmlj" in value || "oluja" in value -> R.drawable.mr_storm to "Thunderstorm"
-            "snijeg" in value || "susnjež" in value -> R.drawable.mr_snow to "Snow"
-            "kiš" in value || "pljus" in value || "rosulj" in value -> R.drawable.mr_rain to "Rain"
-            "magl" in value || "sumagli" in value -> R.drawable.mr_mist to "Fog"
-            "oblač" in value -> R.drawable.mr_cloud to when (value) {
-                "umjereno oblačno" -> "Partly cloudy"
-                "pretežno oblačno" -> "Mostly cloudy"
-                else -> "Cloudy"
-            }
-            "vedro" in value || "sunč" in value -> {
-                val hour = format("HH").format(Date(time)).toInt()
-                val icon = if (hour !in 6..19) R.drawable.mr_moon else R.drawable.mr_sun
-                icon to if ("pretežno" in value) "Mostly clear" else "Clear"
-            }
-            "vjetar" in value || "povjetarac" in value || "lahor" in value || "bura" in value ->
+            thunder && snow -> R.drawable.mr_snow_storm to "Thunder and snow"
+            thunder && rain -> R.drawable.mr_storm to "Thunder and rain"
+            thunder -> R.drawable.mr_thunder to "Thunderstorm"
+            "susnjež" in value || (snow && rain) -> R.drawable.mr_sleet to "Rain and snow"
+            fog && snow -> R.drawable.mr_mist_snow to "Fog and snow"
+            fog && rain -> R.drawable.mr_mist_rain to "Fog and rain"
+            snow -> R.drawable.mr_snow to "Snow"
+            "rosulj" in value -> R.drawable.mr_drizzle to "Drizzle"
+            rain -> R.drawable.mr_rain to "Rain"
+            fog && ("vedr" in value || "vidljivo" in value) -> bySky(8) to "Fog with visible sky"
+            fog -> R.drawable.mr_mist to "Fog"
+            "malo oblač" in value || "pretežno vedro" in value -> bySky(2) to "Mostly clear"
+            "umjereno oblač" in value || "djelom" in value -> bySky(3) to "Partly cloudy"
+            "pretežno oblač" in value -> bySky(4) to "Mostly cloudy"
+            "oblač" in value -> R.drawable.mr_cloud to "Cloudy"
+            "vedro" in value || "sunč" in value -> bySky(1) to "Clear"
+            "vjetar" in value || "vjetrovit" in value || "povjetarac" in value || "lahor" in value || "bura" in value ->
                 R.drawable.mr_wind to if (value == "lahor") "Light air" else "Wind"
             else -> R.drawable.mr_none to raw
         }

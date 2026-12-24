@@ -24,7 +24,7 @@ import { Weather, cachedWeather, loadWeather, nearestStation } from './src/data'
 import { deepLink, initial, getPrefs, stationKey, Preferences, Tab } from './src/preferences';
 import { Card, T, Theme, dark, light, styles as s } from './src/ui/theme';
 import { WeatherView } from './src/ui/WeatherView';
-import { RadarView } from './src/ui/RadarView';
+import { RadarScreen } from './src/ui/RadarScreen';
 import { Locations, Settings } from './src/ui/Options';
 
 const PREFS = 'preferences-v1';
@@ -35,6 +35,7 @@ function Shell() {
     Medium: require('@expo-google-fonts/manrope/600SemiBold/Manrope_600SemiBold.ttf'),
     Strong: require('@expo-google-fonts/manrope/800ExtraBold/Manrope_800ExtraBold.ttf'),
   });
+  const [fullRadar, expandRadar] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [forceHours, requestHours] = useState(0);
   const scroll = useRef<ScrollView>(null);
@@ -70,7 +71,7 @@ function Shell() {
   const disableGPS = useCallback(() => {
     gpsRef.current++;
     setLooking(false);
-    update({ gps: false });
+    update({ gps: false, locationDecided: true });
     setError(undefined);
   }, [update]);
   const choose = useCallback(
@@ -94,7 +95,8 @@ function Shell() {
     }
   }, []);
   const locate = useCallback(
-    async (user: boolean) => {
+    async (user: boolean, stay = false) => {
+      if (user) update({ locationDecided: true });
       const seq = ++gpsRef.current;
       setLooking(true);
       setError(undefined);
@@ -127,7 +129,7 @@ function Shell() {
           return;
         }
         update({ selected: stationKey(nearest), gps: true });
-        if (user) go('weather');
+        if (user && !stay) go('weather');
       } catch {
         if (seq === gpsRef.current) {
           setError('gps');
@@ -221,9 +223,22 @@ function Shell() {
   }, [ready, p.gps, data, locate]);
 
   useEffect(() => {
+    if (tab !== 'radar') expandRadar(false);
     setCollapsed(false);
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [tab, p.selected]);
+  useEffect(() => {
+    if (
+      ready &&
+      tab === 'locations' &&
+      !archive &&
+      !p.locationDecided &&
+      !looking &&
+      data?.stations.some((v) => !v.eu)
+    ) {
+      void locate(true, true);
+    }
+  }, [tab, ready, data, p.locationDecided, looking, locate]);
   const message =
     error === 'gps'
       ? hr
@@ -248,193 +263,200 @@ function Shell() {
             : null;
   const home = tab === 'weather';
   const flush = home && !!data && !!st && !wide;
-  const maxWidth = wide && home ? 1090 : tab === 'radar' ? 756 : flush ? 820 : 620;
+  const maxWidth = wide && home ? 1090 : flush ? 820 : 620;
   return (
     <Theme.Provider value={{ p, hr, c, fonts, wide }}>
       <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: c.card }}>
-        <StatusBar style="light" hidden={p.immersive} />
-        <Toolbar
-          tab={tab}
-          go={go}
-          st={st}
-          collapsed={collapsed}
-          loading={loading}
-          refresh={archive ? undefined : () => void refresh(true)}
-        />
-        <ScrollView
-          ref={scroll}
-          scrollEventThrottle={64}
-          onScroll={
-            home
-              ? (e) => {
-                  const hidden = e.nativeEvent.contentOffset.y > 95;
-                  if (hidden !== collapsed) setCollapsed(hidden);
-                }
-              : undefined
-          }
-          key={tab}
-          style={{ flex: 1, backgroundColor: c.bg }}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={
-            !archive && tab === 'weather' ? (
-              <RefreshControl
-                refreshing={loading && !!st}
-                onRefresh={() => void refresh(true)}
-                tintColor={c.primary}
-              />
-            ) : undefined
-          }
-        >
-          <View
-            style={[
-              s.stack,
-              {
-                maxWidth,
-                width: '100%',
-                alignSelf: 'center',
-                paddingHorizontal: wide ? 18 : flush ? 0 : 10,
-                paddingTop: flush ? 0 : 12,
-                gap: flush ? 0 : 12,
-                paddingBottom: 24,
-              },
-            ]}
-          >
-            {!!archive && (
-              <T size={12} color={c.accent} style={{ textAlign: 'center', paddingVertical: 5 }}>
-                {hr ? 'Arhivski prikaz · ' : 'Archived preview · '}
-                {archive}
-              </T>
-            )}
-            {message && tab !== 'radar' && (
+        <StatusBar style="light" hidden={p.immersive || (tab === 'radar' && fullRadar)} />
+        {tab === 'radar' ? (
+          <RadarScreen station={st} back={() => go('weather')} full={fullRadar} expand={expandRadar} />
+        ) : (
+          <>
+            <Toolbar
+              tab={tab}
+              go={go}
+              st={st}
+              collapsed={collapsed}
+              loading={loading}
+              refresh={archive ? undefined : () => void refresh(true)}
+            />
+            <ScrollView
+              ref={scroll}
+              scrollEventThrottle={64}
+              onScroll={
+                home
+                  ? (e) => {
+                      const hidden = e.nativeEvent.contentOffset.y > 95;
+                      if (hidden !== collapsed) setCollapsed(hidden);
+                    }
+                  : undefined
+              }
+              key={tab}
+              style={{ flex: 1, backgroundColor: c.bg }}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              refreshControl={
+                !archive && tab === 'weather' ? (
+                  <RefreshControl
+                    refreshing={loading && !!st}
+                    onRefresh={() => void refresh(true)}
+                    tintColor={c.primary}
+                  />
+                ) : undefined
+              }
+            >
               <View
-                style={[s.row, { backgroundColor: c.warn, padding: 12, borderRadius: flush ? 0 : 9 }]}
+                style={[
+                  s.stack,
+                  {
+                    maxWidth,
+                    width: '100%',
+                    alignSelf: 'center',
+                    paddingHorizontal: wide ? 18 : flush ? 0 : 10,
+                    paddingTop: flush ? 0 : 12,
+                    gap: flush ? 0 : 12,
+                    paddingBottom: 24,
+                  },
+                ]}
               >
-                <TriangleAlert color={c.accent} size={19} />
-                <T size={13} color={c.accent} style={s.flex}>
-                  {message}
-                </T>
-              </View>
-            )}
-            {tab === 'weather' &&
-              (st && data ? (
-                <WeatherView
-                  key={p.selected}
-                  pending={loading}
-                  st={st}
-                  data={data}
-                  go={go}
-                  force={forceHours}
-                  choose={choose}
-                  fav={fav}
-                  star={() => star(p.selected)}
-                  refresh={archive ? undefined : () => void refresh(true)}
-                />
-              ) : loading ? (
-                <View style={[s.center, { gap: 14, minHeight: 320 }]}>
-                  <ActivityIndicator color={c.primary} size="large" />
-                  <T>{hr ? 'Dohvaćam mjerenja DHMZ-a…' : 'Loading DHMZ observations…'}</T>
-                </View>
-              ) : (
-                <Card>
-                  <WifiOff color={c.primary} size={30} />
-                  <T bold size={20}>
-                    {hr ? 'Mjerenja nisu dostupna' : 'Readings unavailable'}
+                {!!archive && (
+                  <T size={12} color={c.accent} style={{ textAlign: 'center', paddingVertical: 5 }}>
+                    {hr ? 'Arhivski prikaz · ' : 'Archived preview · '}
+                    {archive}
                   </T>
-                  <T color={c.muted}>
-                    {p.selected.replace(/^eu\//, '')} ·{' '}
-                    {hr
-                      ? 'Pokušaj ponovno ili odaberi drugu postaju.'
-                      : 'Try again or select another station.'}
-                  </T>
-                  <View style={s.between}>
-                    <Pressable style={s.tap} onPress={() => void refresh(true)}>
-                      <T bold color={c.primary}>
-                        {hr ? 'Pokušaj ponovno' : 'Try again'}
-                      </T>
-                    </Pressable>
-                    <Pressable style={s.tap} onPress={() => go('locations')}>
-                      <T bold color={c.primary}>
-                        {hr ? 'Odaberi postaju' : 'Select station'}
-                      </T>
-                    </Pressable>
-                  </View>
-                </Card>
-              ))}
-            {tab === 'radar' && <RadarView />}
-            {tab === 'locations' && (
-              <Locations
-                stations={data?.stations ?? []}
-                choose={choose}
-                star={star}
-                looking={looking}
-                locate={() => void locate(true)}
-              />
-            )}
-            {tab === 'settings' && (
-              <Settings
-                update={update}
-                locate={() => void locate(true)}
-                clear={disableGPS}
-                failed={data?.failed ?? []}
-              />
-            )}
-            {tab !== 'radar' && tab !== 'settings' && (
-              <T size={12} color={c.muted} style={{ textAlign: 'center', marginTop: 16 }}>
-                Izvor: DHMZ · meteo.hr
-              </T>
-            )}
-          </View>
-        </ScrollView>
-        <View style={{ backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.line }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignSelf: 'center',
-              width: '100%',
-              maxWidth: wide ? 620 : 540,
-              paddingVertical: 3,
-            }}
-          >
-            {tabs(hr).map(([id, label, Icon]) => {
-              const active = tab === id;
-              return (
-                <Pressable
-                  key={id}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => (active ? scroll.current?.scrollTo({ y: 0, animated: true }) : go(id))}
-                  style={({ pressed }) => [
-                    s.center,
-                    s.flex,
-                    { gap: 2, minHeight: 54, opacity: pressed ? 0.6 : 1 },
-                  ]}
-                >
+                )}
+                {message && (
                   <View
-                    style={[
+                    style={[s.row, { backgroundColor: c.warn, padding: 12, borderRadius: flush ? 0 : 9 }]}
+                  >
+                    <TriangleAlert color={c.accent} size={19} />
+                    <T size={13} color={c.accent} style={s.flex}>
+                      {message}
+                    </T>
+                  </View>
+                )}
+                {tab === 'weather' &&
+                  (st && data ? (
+                    <WeatherView
+                      key={p.selected}
+                      pending={loading}
+                      st={st}
+                      data={data}
+                      go={go}
+                      force={forceHours}
+                      choose={choose}
+                      fav={fav}
+                      star={() => star(p.selected)}
+                      refresh={archive ? undefined : () => void refresh(true)}
+                    />
+                  ) : loading ? (
+                    <View style={[s.center, { gap: 14, minHeight: 320 }]}>
+                      <ActivityIndicator color={c.primary} size="large" />
+                      <T>{hr ? 'Dohvaćam mjerenja DHMZ-a…' : 'Loading DHMZ observations…'}</T>
+                    </View>
+                  ) : (
+                    <Card>
+                      <WifiOff color={c.primary} size={30} />
+                      <T bold size={20}>
+                        {hr ? 'Mjerenja nisu dostupna' : 'Readings unavailable'}
+                      </T>
+                      <T color={c.muted}>
+                        {p.selected.replace(/^eu\//, '')} ·{' '}
+                        {hr
+                          ? 'Pokušaj ponovno ili odaberi drugu postaju.'
+                          : 'Try again or select another station.'}
+                      </T>
+                      <View style={s.between}>
+                        <Pressable style={s.tap} onPress={() => void refresh(true)}>
+                          <T bold color={c.primary}>
+                            {hr ? 'Pokušaj ponovno' : 'Try again'}
+                          </T>
+                        </Pressable>
+                        <Pressable style={s.tap} onPress={() => go('locations')}>
+                          <T bold color={c.primary}>
+                            {hr ? 'Odaberi postaju' : 'Select station'}
+                          </T>
+                        </Pressable>
+                      </View>
+                    </Card>
+                  ))}
+                {tab === 'locations' && (
+                  <Locations
+                    stations={data?.stations ?? []}
+                    choose={choose}
+                    star={star}
+                    looking={looking}
+                    locate={() => void locate(true)}
+                  />
+                )}
+                {tab === 'settings' && (
+                  <Settings
+                    update={update}
+                    locate={() => void locate(true)}
+                    clear={disableGPS}
+                    failed={data?.failed ?? []}
+                  />
+                )}
+                {tab !== 'settings' && (
+                  <T size={12} color={c.muted} style={{ textAlign: 'center', marginTop: 16 }}>
+                    Izvor: DHMZ · meteo.hr
+                  </T>
+                )}
+              </View>
+            </ScrollView>
+          </>
+        )}
+        {!(tab === 'radar' && fullRadar) && (
+          <View style={{ backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.line }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignSelf: 'center',
+                width: '100%',
+                maxWidth: wide ? 620 : 540,
+                paddingVertical: 3,
+              }}
+            >
+              {tabs(hr).map(([id, label, Icon]) => {
+                const active = tab === id;
+                return (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => (active ? scroll.current?.scrollTo({ y: 0, animated: true }) : go(id))}
+                    style={({ pressed }) => [
                       s.center,
-                      {
-                        borderRadius: 14,
-                        backgroundColor: active ? c.raised : 'transparent',
-                        paddingHorizontal: 16,
-                        paddingVertical: 3,
-                      },
+                      s.flex,
+                      { gap: 2, minHeight: 54, opacity: pressed ? 0.6 : 1 },
                     ]}
                   >
-                    <Icon
-                      color={active ? c.primary : c.muted}
-                      size={22}
-                      strokeWidth={active ? 2.3 : 1.75}
-                    />
-                  </View>
-                  <T size={11} bold={active} color={active ? c.primary : c.muted}>
-                    {label}
-                  </T>
-                </Pressable>
-              );
-            })}
+                    <View
+                      style={[
+                        s.center,
+                        {
+                          borderRadius: 14,
+                          backgroundColor: active ? c.raised : 'transparent',
+                          paddingHorizontal: 16,
+                          paddingVertical: 3,
+                        },
+                      ]}
+                    >
+                      <Icon
+                        color={active ? c.primary : c.muted}
+                        size={22}
+                        strokeWidth={active ? 2.3 : 1.75}
+                      />
+                    </View>
+                    <T size={11} bold={active} color={active ? c.primary : c.muted}>
+                      {label}
+                    </T>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
-        </View>
+        )}
       </SafeAreaView>
     </Theme.Provider>
   );

@@ -68,7 +68,15 @@ export function Locations({
             {hr ? 'Koristi moju lokaciju' : 'Use my location'}
           </T>
           <T color={c.muted} regular size={13}>
-            {hr ? 'Najbliža hrvatska postaja do 100 km' : 'Nearest Croatian station within 100 km'}
+            {looking
+              ? hr
+                ? 'Tražim najbližu postaju…'
+                : 'Finding nearest station…'
+              : p.gps
+                ? p.selected
+                : hr
+                  ? 'Najbliža hrvatska postaja do 100 km'
+                  : 'Nearest Croatian station within 100 km'}
           </T>
         </View>
         {p.gps && <Check size={18} color={c.primary} />}
@@ -262,7 +270,7 @@ export function Settings({
         </Card>
       )}
       <Card>
-        <Heading Icon={CloudSun}>MeteoRadar · 0.2.0</Heading>
+        <Heading Icon={CloudSun}>MeteoRadar · 0.3.0</Heading>
         <T regular color={c.muted}>
           {hr
             ? 'Neovisna aplikacija. Za službena upozorenja provjeri meteo.hr.'
@@ -277,6 +285,9 @@ export function Settings({
           <T color={c.primary}>Izvor: DHMZ</T>
           <ExternalLink color={c.primary} size={16} />
         </Pressable>
+        <T regular color={c.muted}>
+          Karta · © OpenStreetMap contributors · EUMETNET OPERA · CC BY 4.0
+        </T>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: license }}

@@ -1,0 +1,71 @@
+<main id="stage">
+  <div id="map"></div>
+  <div class="readout glass">
+    <div id="kind"></div>
+    <div class="line"><strong id="clock">--:--</strong><span id="date"></span></div>
+    <span id="stale" hidden></span>
+  </div>
+  <div class="tools">
+    <button id="center">
+      <svg>
+        <circle cx="12" cy="12" r="7" />
+        <path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+        <circle cx="12" cy="12" r="2" fill="currentColor" />
+      </svg>
+    </button>
+    <div class="join">
+      <button id="in">
+        <svg><path d="M5 12h14M12 5v14" /></svg></button
+      ><button id="out">
+        <svg><path d="M5 12h14" /></svg>
+      </button>
+    </div>
+    <button id="layers" aria-expanded="false" aria-controls="info">
+      <svg><path d="m2 8 10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5" /></svg>
+    </button>
+  </div>
+  <div id="info" class="glass" hidden>
+    <label for="opacity" id="opacityTitle"></label><output id="percent">75%</output>
+    <input type="range" min="10" max="100" step="5" value="75" id="opacity" />
+    <div id="about"></div>
+    <div id="nodata"><i></i><span id="missing"></span></div>
+    <a href="https://eumetnet.github.io/openradardata-documentation/1-ORD-API-overview/">EUMETNET OPERA</a>
+    · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a><br />
+    <span id="changes"></span>
+    <details>
+      <summary id="libraries"></summary>
+      <pre id="credits"></pre>
+    </details>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <div id="attribution">
+    <a href="https://creativecommons.org/licenses/by/4.0/">EUMETNET OPERA · CC BY 4.0</a> &nbsp;
+    <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+  </div>
+</main>
+<footer>
+  <div class="panel">
+    <div class="legend">
+      <span>mm/h</span>
+      <div id="scale"></div>
+    </div>
+    <div class="controls">
+      <button id="play" disabled>
+        <svg><path id="playShape" d="M7 4L20 12 7 20Z" fill="currentColor" /></svg>
+      </button>
+      <button id="previous" disabled>
+        <svg><path d="m15 6-6 6 6 6" /></svg>
+      </button>
+      <div class="timeline">
+        <input id="time" type="range" min="0" max="0" value="0" step="1" disabled />
+        <div class="ticks" id="ticks"></div>
+      </div>
+      <button id="next" disabled>
+        <svg><path d="m9 6 6 6-6 6" /></svg>
+      </button>
+      <button id="refresh">
+        <svg><path d="M20 6v5h-5M4 18v-5h5M4 9a8 8 0 0 1 15-1l1 3M4 13l1 3a8 8 0 0 0 15-1" /></svg>
+      </button>
+    </div>
+  </div>
+</footer>

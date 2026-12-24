@@ -1,3 +1,4 @@
+require('./scripts/map.cjs')();
 const { getDefaultConfig } = require('expo/metro-config');
 const { dhmz } = require('./scripts/dhmz.cjs');
 const config = getDefaultConfig(__dirname);

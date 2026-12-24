@@ -63,7 +63,7 @@ function observations(root: Row, eu: boolean): FeedData {
   const at = measurement(str(dt.Datum), str(dt.Termin), eu);
   const stations: Station[] = [];
   for (const city of list(root.Grad).map(row)) {
-    const name = field(city.GradIme);
+    const name = field(city.GradIme)?.replace('NP Plitvi�ka jezera', 'NP Plitvička jezera');
     if (!name || !city.Podatci) continue;
     const d = row(city.Podatci);
     stations.push({

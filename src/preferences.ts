@@ -8,6 +8,7 @@ export type Preferences = {
   selected: string;
   favourites: string[];
   gps: boolean;
+  locationDecided: boolean;
   immersive: boolean;
 };
 export const initial: Preferences = {
@@ -18,6 +19,7 @@ export const initial: Preferences = {
   selected: 'Zagreb-Maksimir',
   favourites: [],
   gps: false,
+  locationDecided: false,
   immersive: false,
 };
 export function getPrefs(raw: string | null): Preferences {
@@ -29,6 +31,8 @@ export function getPrefs(raw: string | null): Preferences {
     speed: p.speed === 'm/s' ? 'm/s' : 'km/h',
     selected: typeof p.selected === 'string' ? p.selected : initial.selected,
     gps: p.gps === true,
+    locationDecided: p.locationDecided === true || p.gps === true ||
+      (p.locationDecided == null && typeof p.selected === 'string'),
     immersive: p.immersive === true,
     favourites: Array.isArray(p.favourites)
       ? p.favourites.filter((k: unknown) => typeof k === 'string')

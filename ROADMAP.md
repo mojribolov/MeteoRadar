@@ -2,14 +2,17 @@
 
 ## Provjera na Xiaomi uređaju
 
-- Nadograditi 0.2.0 na 0.3.0 bez uklanjanja aplikacije. Provjeriti da su odabrana postaja, jezik i postavke widgeta zadržani.
+- Za **Prognozu 4×2** i **Pregled 4×4** provjeriti stane li sedam ikona, uključujući temperature ispod nule, stupnjeve Fahrenheita i duga imena postaja. Provjeriti da nema starog donjeg retka i da se vidi upozorenje kad mjerenje zastari.
+- Provjeriti pokrivenost postaja bez odgovarajućeg meteograma. Prije povezivanja dvaju različitih naziva potvrditi identitet mjesta u izvoru. U slučaju nedostupnog dana ostaviti prazninu na grafikonu.
+
+- Nadograditi 0.3.0 na 0.4.0 bez uklanjanja aplikacije. Provjeriti da su odabrana postaja, jezik i postavke widgeta zadržani.
 - Pomaknuti prognozu preko ponoći. Provjeriti datum, detalje sata i odvojeni prikaz regionalne prognoze, uključujući tamnu temu i povećani font. Provjeriti pauzu i nastavak radara prije i nakon promjene orijentacije. Prelaskom na puni zaslon na Androidu GIF može krenuti od prvog kadra.
 - Za postaje bez meteograma zadržati jasnu poruku. Ako se proširi pretraga na mjesta bez meteorološke postaje, odvojiti lokaciju modela od mjesta mjerenja.
 - Instalirati testni APK na Xiaomi 15 Ultra. Provjeriti obje teme, četiri kartice i povratak iz postavki nakon odbijene ili približne lokacije.
 - Dodati svih šest widgeta pa drugu kopiju malog widgeta s drugom postajom. Promijeniti veličinu i prozirnost. Usporediti vrijeme, mjerne jedinice, lokacije i klik na radar s podacima u aplikaciji.
 - Provjeriti rad bez veze i nakon ponovnog pokretanja. Pratiti vrijeme osvježavanja nekoliko sati uz zaključan zaslon i uštedu baterije. Zabilježiti verziju HyperOS-a, veličinu mreže i eventualna kašnjenja. [Upute](plugins/widgets/README.md)
 - Provjeriti mjerenja preko stvarne mobilne mreže, Wi-Fi-ja i IPv6. Usporediti nekoliko stanica s meteo.hr za isti termin.
-- U izborniku widgeta provjeriti šest različitih prikaza, osobito nakon nadogradnje. Na novom widgetu testirati automatski izbor, približnu lokaciju, odbijeno dopuštenje i ručni odabir. Na prikazu **Sat i prognoza** provjeriti čitljivost četiriju dana na mreži 4×3 pri 55 % i 100 % prozirnosti.
+- U izborniku widgeta provjeriti šest različitih prikaza, osobito nakon nadogradnje. Na novom widgetu testirati automatski izbor, približnu lokaciju, odbijeno dopuštenje i ručni odabir. Na prikazu **Sat i prognoza** provjeriti čitljivost svih sedam dana na mreži 4×3 pri 55 % i 100 % prozirnosti.
 
 ## Interaktivna karta Hrvatske i Europe
 

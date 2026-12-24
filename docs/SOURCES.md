@@ -29,7 +29,7 @@ Usporedba službenih tablica za [Hrvatsku](https://meteo.hr/podaci.php?section=p
 
 GPS odabir koristi udaljenost po velikoj kružnici do najbliže hrvatske postaje unutar 100 km. Granica je odluka aplikacije kako udaljene lokacije ne bi dobile podatke iz Hrvatske. Aplikacija ne šalje GPS koordinate DHMZ-u. Dodatna mjerenja vežu se samo na točno podudaranje imena, uz uklanjanje zvjezdice na kraju oznake postaje. Nisu nužno iz istog sata kao temperatura zraka.
 
-## Prognoza po satima
+## Prognoza po satima i danima
 
 [Meteogrami DHMZ-a](https://meteo.hr/7d_graf_i_simboli.xml) navedeni su u službenom katalogu XML-a pod Otvorenom dozvolom. Provjera 24. prosinca 2026. u 6.10 po zagrebačkom vremenu potvrdila je 323 prognostičke lokacije. Među njima su i lokacije bez postaje za trenutačna mjerenja. Aplikacija polazi od postaje. Za 23 od 24 hrvatske postaje s jutarnjim mjerenjima pronađen je odgovarajući meteogram.
 
@@ -39,7 +39,17 @@ Prema [opisu DHMZ-a](https://meteo.hr/prognoze.php?param=7d&section=prognoze_mod
 - Pojedini element `dan` označava termin. Atributi `datum` i `sat` odnose se na lokalno vrijeme u Hrvatskoj. Atribut `leadtime` označava koliko je sati prošlo od početka modela. Razlikuje dva jesenska termina u 2 sata. Od prva 72 sata modela prikazuje se do 48 sljedećih punih sati. Izostavljaju se termini bez valjane temperature. Kasniji razmaci od tri ili šest sati ne nadopunjavaju se izmišljenim vrijednostima.
 - `t_2m` je temperatura zraka u °C na visini od dva metra. Broj u polju `simbol` odgovara [službenoj legendi](https://meteo.hr/prognoze.php?param=meteoroloski_simboli&section=prognoze_model). Nastavak `n` označava noć. `vjerojatnost` označava vjerojatnost oborine u postocima za taj termin. `vjetar` daje smjer i razred jačine. Primjerice, NE2 označava sjeveroistočni vjetar umjerene jačine. Broj se ne prikazuje kao brzina u m/s. C0 označava tišinu.
 - XML je pri provjeri zauzimao oko 6,6 MB nakon raspakiravanja. Poslužitelj podržava gzip. Aplikacija u zasebnom zahtjevu preuzima zajedničku datoteku za cijelu Hrvatsku. U XML stablo pretvara samo odabranu lokaciju. Na uređaju trajno sprema samo obrađene termine posjećenih lokacija. Promjena postaje ne zahtijeva novi prijenos dok se koristi ista datoteka. U arhivskom HTML-u datoteka je komprimirana i za njezin prikaz potreban je preglednik s podrškom za DecompressionStream.
-- Automatska provjera radi u prvom planu jednom na sat, poslije pogreške nakon pet minuta. Ručno osvježavanje preskače razmak. Granica je 20 sekundi po zahtjevu. Aplikacija izostavlja prošle termine, a prognozu stariju od 12 sati od objavljene izmjene označava zastarjelom. U slučaju gubitka mreže koristi posljednju spremljenu prognozu za isti naziv. Android widgeti i dalje koriste regionalnu dnevnu prognozu i ne preuzimaju dodatni XML.
+- Automatska provjera radi u prvom planu jednom na sat, poslije pogreške nakon pet minuta. Ručno osvježavanje preskače razmak. Granica je 20 sekundi po zahtjevu. Satna traka izostavlja prošle termine, a prognozu stariju od 12 sati od objavljene izmjene označava zastarjelom. U slučaju gubitka mreže koristi posljednju spremljenu prognozu za isti naziv. Stare predmemorije bez kasnijih termina aplikacija dopunjava pri sljedećem uspješnom dohvaćanju.
+
+### Sedam dana
+
+Datum na prvom mjestu je današnji datum u Hrvatskoj. Nakon njega slijedi šest kalendarskih dana. Na svježoj regionalnoj prognozi koriste se izravno objavljeni Tmn i Tmx. Ako je ona nedostupna ili zastarjela, za odgovarajuće mjesto može se prikazati raspon valjanih temperatura modela. Stara regionalna prognoza ima prednost pred starim modelom. Zastarjelost se prikazuje posebno. Nema nadomještanja podacima iz drugog mjesta ili dana.
+
+U izdanju od 24. prosinca 2026. u 04:23 svaka od 323 lokacije imala je 102 termina do 168. sata modela. Do 78. sata razmak je bio jedan sat, zatim tri sata do 132. sata, pa šest do 168. sata. Satna traka zadržava prva 72 sata kao izvor, a za dnevne raspone uzimaju se svi objavljeni termini odabranog datuma. Za raspon su potrebna najmanje tri termina, od kojih je barem jedan prije 10 sati i jedan od 11 do 15 sati. Dnevna ikona dolazi iz dnevnog termina najbližeg 13 sati u tom intervalu.
+
+Zvjezdica označava raspon objavljenih termina. Ekstremi između termina ostaju nepoznati. Dodir na takav dan u aplikaciji otvara pojedinačne temperature i simbole te vrijeme izmjene. Isprekidana crta razlikuje taj raspon na grafikonu. Za datum bez dovoljno podataka prikazuje se crtica i prekida linija grafikona.
+
+Dnevni widgeti zasebno čitaju komprimirani meteogram najviše jednom u tri sata, uz jedan zajednički zahtjev. Obrada se odvija tijekom čitanja XML-a. U trajnu pohranu ulaze sažeci po datumu i postaji, bez izvornog XML-a. Mjerenje, upozorenja i radar mogu se prikazati i kad meteogram ne stigne.
 
 ## Podaci o postaji
 

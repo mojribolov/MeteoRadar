@@ -1,5 +1,12 @@
 # Povijest izmjena
 
+## 0.4.0, testna verzija od 24. prosinca 2026.
+
+- Prognoza po danima i grafikon obuhvaćaju sedam datuma. Dodirom dana sa zvjezdicom prikazuju se termini DHMZ-ova modela koji određuju raspon temperatura. Kad podataka nema, dan ostaje na svojem mjestu.
+- Sedam dana prikazuju i widgeti Sat i prognoza, Prognoza i Pregled. Novi skup vektorskih ikona razlikuje dnevne i noćne uvjete. Pregledi u izborniku koriste iste crteže.
+- Uklonjen je stalni red s izvorom, vremenom mjerenja i područjem. Upozorenja o starim ili nedostupnim podacima prikazuju se uz naziv postaje. Radarska snimka zadržava svoju oznaku vremena.
+- Aplikacija čita staru satnu predmemoriju i dopunjava je nakon povezivanja. Widgeti samostalno čitaju komprimirani XML i dijele lokalno spremljene dnevne raspone. Dodane su provjere prijelaza u novu godinu, nedostajućih termina, dostupnosti sedmog dana i prikaza svih šest widgeta.
+
 ## 0.3.0, testna verzija od 24. prosinca 2026.
 
 - Interaktivni radar prikazuje stvarne europske kompozite OPERA na karti OpenStreetMap. Dodani su pomicanje i zumiranje, povratak na postaju, do devet termina, reprodukcija, prozirnost, legenda i prikaz bez donje navigacije. Nacionalni DHMZ GIF ostaje u zasebnom prikazu.

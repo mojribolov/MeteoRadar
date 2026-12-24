@@ -55,10 +55,10 @@ internal class WidgetRenderer(
         }
         fun t(hr: String, english: String) = if (en) english else hr
         fun color(d: String, l: String) = Color.parseColor(if (dark) d else l)
-        val main = color("#FCF9FF", "#22192F")
-        val muted = color("#D7CEE8", "#574A6F")
-        val accent = color("#FFD077", "#855400")
-        val warning = color("#FFB080", "#8F3409")
+        val main = color("#F5FBFF", "#102F45")
+        val muted = color("#C3E3F3", "#385B70")
+        val accent = color("#FFCB35", "#08648C")
+        val warning = color("#FFCE8C", "#903800")
         val source = t("Izvor: DHMZ", "Source: DHMZ")
         val stale = t("Staro", "Old")
         val offline = t("Bez mreže", "Offline")

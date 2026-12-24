@@ -46,7 +46,7 @@ class WidgetSetup : Activity() {
             setPadding(px(22), px(34), px(22), px(32))
         }
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#17141E"))
+            setBackgroundColor(Color.parseColor("#091E32"))
             addView(content)
             setOnApplyWindowInsetsListener { view, insets ->
                 @Suppress("DEPRECATION")
@@ -63,7 +63,7 @@ class WidgetSetup : Activity() {
         fun text(value: String, size: Float = 14f) = TextView(this).apply {
             text = value
             textSize = size
-            setTextColor(Color.parseColor(if (size > 18f) "#FFCF66" else "#DCD3F2"))
+            setTextColor(Color.parseColor(if (size > 18f) "#FFCB35" else "#D0E9FA"))
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             attach(this, margin = 19)
         }
@@ -71,7 +71,7 @@ class WidgetSetup : Activity() {
             adapter = ArrayAdapter(this@WidgetSetup, android.R.layout.simple_spinner_item, values)
                 .apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
             setSelection(index.coerceAtLeast(0))
-            background = panel("#2B2638")
+            background = panel("#143B56")
             setPadding(px(9), 0, px(9), 0)
             attach(this, 52)
         }
@@ -113,8 +113,8 @@ class WidgetSetup : Activity() {
             text = t("Spremi widget", "Save widget")
             isAllCaps = false
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#201923"))
-            background = panel("#FFCF66")
+            setTextColor(Color.parseColor("#0C243A"))
+            background = panel("#FFCB35")
             setOnClickListener {
                 preferences.edit()
                     .putString("$id.station", stations[station.selectedItemPosition])

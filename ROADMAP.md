@@ -2,6 +2,11 @@
 
 ## Provjera na Xiaomi uređaju
 
+- Nadograditi 0.1.0 na 0.2.0 bez uklanjanja aplikacije. Provjeriti da su odabrana postaja, jezik i postavke widgeta zadržani.
+- Pomaknuti prognozu preko ponoći. Provjeriti datum, detalje sata i odvojeni prikaz regionalne prognoze, uključujući tamnu temu i povećani font. Provjeriti pauzu i nastavak radara prije i nakon promjene orijentacije. Prelaskom na puni zaslon na Androidu GIF može krenuti od prvog kadra.
+- Za postaje bez meteograma zadržati jasnu poruku. Ako se proširi pretraga na mjesta bez meteorološke postaje, odvojiti lokaciju modela od mjesta mjerenja.
+
+
 - Instalirati testni APK na Xiaomi 15 Ultra. Provjeriti obje teme, četiri kartice i povratak iz postavki nakon odbijene ili približne lokacije.
 - Dodati svih pet widgeta pa drugu kopiju malog widgeta s drugom postajom. Promijeniti veličinu i prozirnost. Usporediti vrijeme, mjerne jedinice, lokacije i klik na radar s podacima u aplikaciji.
 - Provjeriti rad bez veze i nakon ponovnog pokretanja. Pratiti vrijeme osvježavanja nekoliko sati uz zaključan zaslon i uštedu baterije. Zabilježiti verziju HyperOS-a, veličinu mreže i eventualna kašnjenja. [Upute](plugins/widgets/README.md)

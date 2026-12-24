@@ -1,5 +1,13 @@
 # Povijest izmjena
 
+## 0.2.0, testna verzija od 24. prosinca 2026.
+
+- Preuređen je početni zaslon. Zaglavlje ostaje vidljivo i nakon pomicanja prikazuje naziv postaje. Pretraga, omiljene postaje, dijeljenje mjerenja i prečac za radar nalaze se uz trenutačno vrijeme.
+- Dodana je pomična traka za do 48 sati iz DHMZ-ovih meteograma. Dodir termina prikazuje prognozu, vjerojatnost oborine, smjer vjetra kad je dostupan i vrijeme objave. Izostavljaju se termini bez temperature. Uvedena je zasebna predmemorija prognoze za svako otvoreno mjesto.
+- Dnevne prognoze prikazuju se u stupcima i na grafikonu regionalnih minimuma i maksimuma. Dodane su obližnje hrvatske postaje te izračun izlaska i zalaska Sunca i Mjeseca.
+- Prikaz radara koristi cijelu širinu kartice. Animacija se može zaustaviti i nastaviti na Androidu i u preglednicima s podrškom za ImageDecoder. Zadržani su statični prikaz, povećanje i pomicanje slike. Boje svih pet Android widgeta i njihova izbornika prate novo sučelje.
+- Dodani su testovi parsiranja meteograma, ponovljenog sata, predmemorije, udaljenosti, smjera vjetra i astronomskih termina. Proširene su provjere u pregledniku i dohvat s izvora uživo.
+
 ## 0.1.0, testna verzija od 23. prosinca 2026.
 
 - Postavljena je aplikacija u Expou s TypeScriptom, zajedničkim sučeljem za Android i web te lokalnim dodatkom za Kotlin widgete.

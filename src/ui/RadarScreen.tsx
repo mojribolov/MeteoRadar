@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Maximize, Minimize } from 'lucide-react-native';
+import { useMapForecast } from '../data/useHourly';
 import type { Station } from '../data';
 import template from '../radar/map.generated';
 import { MapSurface } from './MapSurface';
@@ -11,18 +12,42 @@ import { gold, marine, styles as s, T, useUI } from './theme';
 const archive = (globalThis as typeof globalThis & { __MR_ARCHIVE__?: string }).__MR_ARCHIVE__;
 
 export function RadarScreen({
+  stations,
   station,
   back,
   full,
   expand,
 }: {
+  stations?: Station[];
   station?: Station;
   back: () => void;
   full: boolean;
   expand: (value: boolean) => void;
 }) {
-  const { hr, c } = useUI();
+  const { hr, c, p } = useUI();
   const [gif, showGif] = useState(!!archive);
+  const forecast = useMapForecast(gif ? undefined : stations);
+  const payload = useMemo(
+    () =>
+      JSON.stringify({
+        forecast,
+        stations:
+          stations
+            ?.filter((v) => !v.eu && v.lat != null && v.lon != null && !v.stale)
+            .map(({ name, lat, lon, at, temp, condition, night, direction, wind }) => ({
+              name,
+              lat,
+              lon,
+              at,
+              temp,
+              condition,
+              night,
+              direction,
+              wind,
+            })) ?? [],
+      }).replace(/</g, '\\u003c'),
+    [stations, forecast],
+  );
   const lat = station?.lat,
     lon = station?.lon,
     name = station?.name;
@@ -31,9 +56,12 @@ export function RadarScreen({
       lat != null && lon != null && lat >= 30 && lat <= 75 && lon >= -43 && lon <= 61
         ? { lat, lon, name }
         : undefined;
-    const args = JSON.stringify({ hr, station: position }).replace(/</g, '\\u003c');
+    const args = JSON.stringify({ hr, station: position, unit: p.unit, speed: p.speed }).replace(
+      /</g,
+      '\\u003c',
+    );
     return template.replace('__MR_OPTIONS__', () => args);
-  }, [hr, lat, lon, name]);
+  }, [hr, lat, lon, name, p.unit, p.speed]);
   useEffect(() => {
     if (!full) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -110,7 +138,7 @@ export function RadarScreen({
           </View>
         </ScrollView>
       ) : (
-        <MapSurface html={html} title={hr ? 'Interaktivni radar' : 'Interactive radar'} />
+        <MapSurface payload={payload} html={html} title={hr ? 'Interaktivni radar' : 'Interactive radar'} />
       )}
     </View>
   );

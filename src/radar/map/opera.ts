@@ -8,7 +8,7 @@ export type Observation = { at: number; url: string; size: number };
 export const stamp = (at: number) => new Date(at).toISOString().slice(0, 16).replace(/[-:]/g, '');
 export const minute = 60000;
 
-export function parseIndex(raw: unknown, now: number): Observation[] {
+export function parseIndex(raw: unknown, now: number, archive = false): Observation[] {
   const index = raw as {
     links?: { type: string; href: string; length: number; rel: string }[];
     domain?: { axes?: { t?: { values?: string[] } } };
@@ -33,25 +33,30 @@ export function parseIndex(raw: unknown, now: number): Observation[] {
     const at = Date.parse(
       year + '-' + month + '-' + day + 'T' + hm.slice(0, 2) + ':' + hm.slice(2) + ':00Z',
     );
-    if (!published.has(at) || at > now || at < now - 180 * minute || stamp(at) !== date + 'T' + hm)
+    if (
+      !published.has(at) ||
+      at > now ||
+      at < now - (archive ? 1440 : 180) * minute ||
+      stamp(at) !== date + 'T' + hm
+    )
       continue;
     frames.set(at, { at, url: link.href, size: link.length });
   }
   if (!frames.size) throw Error('No recent frames');
   return Array.from(frames.values())
     .sort((a, b) => a.at - b.at)
-    .slice(-9);
+    .slice(archive ? -97 : -9);
 }
 
-export async function observations(signal: AbortSignal, now = Date.now()) {
+export async function observations(signal: AbortSignal, now = Date.now(), archive = false) {
   const utc = (time: number) => new Date(time).toISOString().slice(0, 16) + 'Z';
-  const date = utc(now - 165 * minute) + '/' + utc(now);
+  const date = utc(now - (archive ? 1440 : 165) * minute) + '/' + utc(now);
   const res = await fetch(
     catalog + '?datetime=' + encodeURIComponent(date) + '&standard_name=RATE&f=CoverageJSON&format=GeoTIFF',
     { signal, credentials: 'omit', redirect: 'error' },
   );
   if (!res.ok) throw Error('OPERA ' + res.status);
-  return parseIndex(await res.json(), now);
+  return parseIndex(await res.json(), now, archive);
 }
 
 export const side = 512,
@@ -198,7 +203,14 @@ export class RadarCache {
       this.headers.set(frame.url, dir);
     }
     const blocks = this.blocks.get(frame.url) ?? new Map<number, Uint8Array>();
+    this.blocks.delete(frame.url);
     this.blocks.set(frame.url, blocks);
+    // Keep an LRU window even when playing a 24-hour archive across Europe.
+    let budget = 80;
+    for (const [url, items] of Array.from(this.blocks).reverse()) {
+      budget -= url === frame.url ? 20 : items.size;
+      if (budget < 0) this.blocks.delete(url);
+    }
     const missing = Array.from(visible).filter((id) => !blocks.has(id));
     const worker = async () => {
       while (missing.length) {

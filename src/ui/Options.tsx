@@ -259,8 +259,8 @@ export function Settings({
         <Heading Icon={Smartphone}>{hr ? 'Android widgeti' : 'Android widgets'}</Heading>
         <T regular color={c.muted}>
           {hr
-            ? 'Na početnom zaslonu mobitela zadrži prst na praznom prostoru. Odaberi Widgeti pa MeteoRadar. Svaki widget ima zasebne postavke.'
-            : 'Touch and hold an empty spot on your home screen. Choose Widgets, then MeteoRadar. Each widget has its own settings.'}
+            ? 'Na početnom zaslonu mobitela zadrži prst na praznom prostoru. Odaberi Widgeti pa MeteoRadar. Kod widgeta s prognozom odaberi 4 ili 7 dana. Animirane ikone možeš isključiti za svaki widget posebno.'
+            : 'Touch and hold an empty spot on your home screen. Choose Widgets, then MeteoRadar. Choose 4 or 7 days for widgets with a forecast. You can disable animation for each widget.'}
         </T>
       </Card>
       {!!failed.length && (
@@ -270,7 +270,7 @@ export function Settings({
         </Card>
       )}
       <Card>
-        <Heading Icon={CloudSun}>MeteoRadar · 0.4.0</Heading>
+        <Heading Icon={CloudSun}>MeteoRadar · 0.5.0</Heading>
         <T regular color={c.muted}>
           {hr
             ? 'Neovisna aplikacija. Za službena upozorenja provjeri meteo.hr.'
@@ -286,7 +286,8 @@ export function Settings({
           <ExternalLink color={c.primary} size={16} />
         </Pressable>
         <T regular color={c.muted}>
-          Karta · © OpenStreetMap contributors · EUMETNET OPERA · CC BY 4.0
+          Karta · © OpenStreetMap contributors · NASA Worldview / GIBS · EUMETSAT · EUMETNET OPERA / DWD
+          ICON-EU · CC BY 4.0
         </T>
         <Pressable
           accessibilityRole="button"

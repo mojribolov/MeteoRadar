@@ -1,8 +1,16 @@
 import React from 'react';
 
-export function MapSurface({ html, title }: { html: string; title: string }) {
+export function MapSurface({ html, title, payload }: { html: string; title: string; payload: string }) {
+  const ref = React.useRef<HTMLIFrameElement>(null);
+  const send = React.useCallback(() => {
+    const frame = ref.current?.contentWindow as (Window & { radarPoints?: (json: string) => void }) | null;
+    frame?.radarPoints?.(payload);
+  }, [payload]);
+  React.useEffect(send, [send]);
   return (
     <iframe
+      ref={ref}
+      onLoad={send}
       title={title}
       srcDoc={html}
       referrerPolicy="strict-origin-when-cross-origin"

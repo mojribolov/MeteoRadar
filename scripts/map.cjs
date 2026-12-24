@@ -29,7 +29,7 @@ function bundle() {
     '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">' +
     "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: " +
     new URL(tiles).origin +
-    '; connect-src https://api.meteogate.eu https://s3.r1.cloud.eumetsat.int">' +
+    ' https://gibs.earthdata.nasa.gov blob:; connect-src https://maps.dwd.de https://api.meteogate.eu https://s3.r1.cloud.eumetsat.int">' +
     '<link rel="icon" href="data:,"><style>' +
     style +
     '</style><body>' +

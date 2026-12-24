@@ -269,7 +269,7 @@ function Shell() {
       <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: c.card }}>
         <StatusBar style="light" hidden={p.immersive || (tab === 'radar' && fullRadar)} />
         {tab === 'radar' ? (
-          <RadarScreen station={st} back={() => go('weather')} full={fullRadar} expand={expandRadar} />
+          <RadarScreen stations={data?.stations} station={st} back={() => go('weather')} full={fullRadar} expand={expandRadar} />
         ) : (
           <>
             <Toolbar

@@ -4,6 +4,10 @@ import WebView from 'react-native-webview';
 
 const local = 'https://meteoradar.invalid/';
 const sources = [
+  'https://www.dwd.de/copyright',
+  'https://www.earthdata.nasa.gov/data/tools/worldview',
+  'https://www.eumetsat.int/',
+  'https://meteo.hr/',
   'https://www.openstreetmap.org/copyright',
   'https://creativecommons.org/licenses/by/4.0/',
   'https://eumetnet.github.io/openradardata-documentation/1-ORD-API-overview/',
@@ -11,8 +15,14 @@ const sources = [
 function open(url: string) {
   if (sources.includes(url)) void Linking.openURL(url).catch(() => {});
 }
-export function MapSurface({ html, title }: { html: string; title: string }) {
+export function MapSurface({ html, title, payload }: { html: string; title: string; payload: string }) {
   const ref = useRef<WebView>(null);
+  const send = React.useCallback(() => {
+    ref.current?.injectJavaScript(
+      'window.radarPoints && window.radarPoints(' + JSON.stringify(payload) + ');true;',
+    );
+  }, [payload]);
+  useEffect(send, [send]);
   const source = useMemo(() => ({ html, baseUrl: local }), [html]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
@@ -26,9 +36,10 @@ export function MapSurface({ html, title }: { html: string; title: string }) {
     <WebView
       ref={ref}
       source={source}
+      onLoad={send}
       accessibilityLabel={title}
       originWhitelist={['*']}
-      applicationNameForUserAgent="MeteoRadar/0.4.0 (hr.rasodigital.meteoradar; github.com/mojribolov/MeteoRadar)"
+      applicationNameForUserAgent="MeteoRadar/0.5.0 (hr.rasodigital.meteoradar; github.com/mojribolov/MeteoRadar)"
       allowFileAccess={false}
       allowFileAccessFromFileURLs={false}
       allowUniversalAccessFromFileURLs={false}

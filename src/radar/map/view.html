@@ -3,6 +3,7 @@
   <div class="readout glass">
     <div id="kind"></div>
     <div class="line"><strong id="clock">--:--</strong><span id="date"></span></div>
+    <div id="sample" hidden></div>
     <span id="stale" hidden></span>
   </div>
   <div class="tools">
@@ -20,14 +21,45 @@
         <svg><path d="M5 12h14" /></svg>
       </button>
     </div>
+    <div class="join modes">
+      <button id="weather" aria-pressed="true">
+        <svg>
+          <circle cx="9" cy="8" r="4" fill="currentColor" />
+          <path
+            d="M9 1v1M2 8h1m1-5 1 1m9-1-1 1M9 20a4 4 0 0 1-.7-8 6 6 0 0 1 11 2 3 3 0 0 1-.3 6Z"
+            fill="#146381"
+          />
+        </svg>
+      </button>
+      <button id="rainOnly" aria-pressed="false">
+        <svg><path d="M12 2Q5 11 5 15a7 7 0 0 0 14 0q0-4-7-13Z M9 15q0 2 2 3" /></svg>
+      </button>
+      <button id="temperature" aria-pressed="false">
+        <svg><path d="M9 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0Zm3-5v9M18 5h2m-2 4h1" /></svg>
+      </button>
+      <button id="wind" aria-pressed="false">
+        <svg><path d="M2 8h9a3 3 0 1 0-3-3M4 12h15a3 3 0 1 0-3-3M2 16h11a3 3 0 1 1-3 3" /></svg>
+      </button>
+      <button id="satellite" aria-pressed="false">
+        <svg><path d="M9 13l-6-6a9 9 0 0 0 12 12l-6-6 5-5m1-5q6 0 6 6m-7-2q3 0 3 3M7 17l-3 4h12" /></svg>
+      </button>
+    </div>
     <button id="layers" aria-expanded="false" aria-controls="info">
       <svg><path d="m2 8 10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5" /></svg>
     </button>
   </div>
   <div id="info" class="glass" hidden>
+    <div class="choice"><button id="terrain"></button><button id="roads"></button></div>
     <label for="opacity" id="opacityTitle"></label><output id="percent">75%</output>
     <input type="range" min="10" max="100" step="5" value="75" id="opacity" />
     <div id="about"></div>
+    <p id="details"></p>
+    <div id="model"></div>
+    <p>
+      <a href="https://meteo.hr/">DHMZ</a> · <a href="https://www.dwd.de/copyright">DWD ICON-EU</a> ·
+      <a href="https://www.eumetsat.int/">EUMETSAT</a> ·
+      <a href="https://www.earthdata.nasa.gov/data/tools/worldview">NASA Worldview / GIBS</a>
+    </p>
     <div id="nodata"><i></i><span id="missing"></span></div>
     <a href="https://eumetnet.github.io/openradardata-documentation/1-ORD-API-overview/">EUMETNET OPERA</a>
     · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a><br />
@@ -39,15 +71,22 @@
   </div>
   <div id="notice" role="status" hidden></div>
   <div id="attribution">
-    <a href="https://creativecommons.org/licenses/by/4.0/">EUMETNET OPERA · CC BY 4.0</a> &nbsp;
+    <a id="credit" href="https://creativecommons.org/licenses/by/4.0/">EUMETNET OPERA · CC BY 4.0</a> ·
+    <span id="nasa">NASA GIBS · </span>
     <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
   </div>
 </main>
 <footer>
   <div class="panel">
-    <div class="legend">
-      <span>mm/h</span>
-      <div id="scale"></div>
+    <div class="settings">
+      <div id="steps" class="choice">
+        <button id="short">15 min</button><button id="long">30 min</button>
+      </div>
+      <div class="legend" id="legend">
+        <span id="units">mm/h</span>
+        <div id="scale"></div>
+      </div>
+      <span id="satLabel" hidden></span>
     </div>
     <div class="controls">
       <button id="play" disabled>
@@ -67,5 +106,6 @@
         <svg><path d="M20 6v5h-5M4 18v-5h5M4 9a8 8 0 0 1 15-1l1 3M4 13l1 3a8 8 0 0 0 15-1" /></svg>
       </button>
     </div>
+    <div id="periods"></div>
   </div>
 </footer>

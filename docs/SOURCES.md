@@ -14,13 +14,22 @@ GIF nije posebno naveden u katalogu XML-a. [Opći uvjeti DHMZ-a](https://meteo.h
 
 | Sloj | Izvor i značenje |
 | --- | --- |
-| Reljef | [NASA Worldview / GIBS](https://www.earthdata.nasa.gov/data/tools/worldview), statična podloga Blue Marble Shaded Relief Bathymetry. Granice Reference Features i ulice temelje se na [OpenStreetMapu](https://www.openstreetmap.org/copyright). Podloga ne prikazuje trenutačnu naoblaku. |
+| Satelitska podloga | [EOxCloudless 2016](https://cloudless.eox.at/) iz snimaka Sentinel-2. Statičan mozaik, bez trenutačne naoblake. Do razine 9 granice iz [NASA Worldview / GIBS](https://www.earthdata.nasa.gov/data/tools/worldview), Reference Features na temelju OSM-a. |
+| Standardna i tamna podloga | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Tamna inačica mijenja boje istih pločica samo u prikazu. |
 | Mjerenje | EUMETNET OPERA pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). MeteoRadar mijenja projekciju, izrezuje vidljivo područje i boji slike prema mm/h. Do 24 sata dostupne povijesti. |
 | Prognoza oborina | [Deutscher Wetterdienst](https://www.dwd.de/copyright), ICON-EU TOTPREC01H pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Količina u mm tijekom sata koji završava odabranim terminom. Prikaz grupira izvorne razrede i mijenja boje. |
 | Satelit | [EUMETSAT](https://www.eumetsat.int/) preko DWD-a. Točno određeni otvoreni trosatni proizvod Meteosat RGB/IR iz kataloga WMS. Aplikacija traži izrez za odabrani termin i mijenja prozirnost. |
 | Vrijeme u gradovima | DHMZ, izvorno vrijeme hrvatske postaje prikazano je zasebno. Za prognozu se vežu samo termini meteograma koji se podudaraju s odabranim satom. Lokacija na karti je postaja koja predstavlja odgovarajuće mjesto. Za buduće sate vjetar ima smjer bez brzine. |
 
 Pojedini slojevi imaju različite vremenske oznake i pokrivenost. Na karti se za prethodne sate ne ponavljaju današnja mjerenja. [Tehnički opis i provjere](OPERA.md) navode izvore, pravila, preračunavanje, pragove i promet. Widgeti i statični prikaz na početnom zaslonu ostaju na DHMZ-u.
+
+### Uvjeti za kartografske podloge
+
+Provjereno 24. prosinca 2026.
+
+- EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016). [Licenca CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [EOX](https://maps.eox.at/) za [izdanje 2016.](https://cloudless.eox.at/documentation/faq) dopušta mobilne aplikacije i pristup javnom WMTS-u uz razumnu potrošnju i atribuciju. Nema jamstva dostupnosti. Ne redistribuiramo pločice. Puna atribucija dostupna je u slojevima i postavkama. Za komercijalnu upotrebu izdanja od 2018. nadalje potrebna je dodatna licenca.
+- [Pravila OpenStreetMapa](https://operations.osmfoundation.org/policies/tiles/) traže vidljivu atribuciju, prepoznatljivu aplikaciju i poštovanje HTTP predmemorije. Web šalje podrijetlo stranice, Android ima svoj User-Agent. Nema masovnog preuzimanja, predohvata regija ili paketa za rad bez veze. Poslužitelj iz adrese pločice može zaključiti približno područje pregleda.
+- [Esri World Imagery za Leaflet](https://developers.arcgis.com/esri-leaflet/maps/raster-tile-basemaps/display-multiple-basemap-layers/) razmotren je za prikaz detaljnijih satelitskih i zračnih snimaka u WebViewu. Službeni način traži račun i autorizirani pristup. U otvorenim bibliotekama treba osigurati [oznaku Esrija i autora podataka](https://developers.arcgis.com/documentation/mapping-and-location-services/mapping/basemaps/introduction-basemap-styles-service/), uključujući izvore za vidljivo područje. Za ArcGIS Location Platform [cijena po pločicama](https://developers.arcgis.com/rest/basemap-styles/) uključuje dva milijuna pločica mjesečno bez naknade, zatim 0,15 USD za tisuću pločica. Druge licence i obračun po sesijama imaju zasebne uvjete. Ne koristimo nezaštićeni URL kao zamjenu za licencu. Nema integracije, ključa, registracije ni naplate.
 
 ## Mjerenja
 

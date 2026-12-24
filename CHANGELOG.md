@@ -1,5 +1,12 @@
 # Povijest izmjena
 
+## 0.6.0, testna verzija od 24. prosinca 2026.
+
+- U slojevima radara može se odabrati satelitska, standardna ili tamna karta. Odabir se čuva na uređaju. Na istom mjestu ostaju postaja, odabrano vrijeme i prozirnost oborine.
+- Satelitska podloga koristi Sentinel-2 iz 2016. preko EOX-a. Pri najvećem povećanju više se ne rasteže NASA Blue Marble s razine 8 na 13. Granice NASA GIBS prikazuju se do svoje izvorne razine 9.
+- Na gušćim zaslonima karta dohvaća detaljnije pločice. Standardna i tamna koriste iste slike. Pri štednji podataka ili na 2G vezi koristi se osnovna gustoća ako preglednik to može prepoznati.
+- Provjere obuhvaćaju Hrvatsku, Istru, Pulu, prijelaz na standardnu podlogu nakon greške i povratak na spremljeni izbor. Esri nije uključen.
+
 ## 0.5.0, testna verzija od 24. prosinca 2026.
 
 - Widgeti Sat i prognoza, Prognoza i Pregled imaju neovisan izbor četiri ili sedam dana. Vraćen je prikaz četiriju većih ikona ispod temperatura na widgetu sa satom. Svaka kopija pamti svoju postaju, broj dana i postavku animacije.

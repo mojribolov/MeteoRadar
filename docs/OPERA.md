@@ -8,8 +8,41 @@ Dana 23. prosinca 2026. provjereni su javni [ORD API](https://eumetnet.github.io
 - Za [katalog ICON-EU](https://maps.dwd.de/geoserver/dwd/Icon-eu_reg00625_fd_sl_TOTPREC01H/wms?service=WMS&request=GetCapabilities&version=1.3.0) provjeravaju se naziv proizvoda, razdoblje, satni korak, izdanje i projekcija. Mreža je 0,0625 stupnjeva. Prikaz se zaustavlja na zadnjem dostupnom terminu, najkasnije 78 sati od izdanja i 72 sata od trenutačnog vremena. Izdanja starija od 12 sati odbacuju se. Upit GetMap sadrži vrijeme, DIM_REFERENCE_TIME i granice vidljivog izreza u EPSG:3857. [Izvorna legenda](https://maps.dwd.de/geoserver/wms?request=GetLegendGraphic&service=WMS&format=image/png&version=1.1.1&layer=dwd:Icon-eu_reg00625_fd_sl_TOTPREC01H) služi za provjeru palete. U aplikaciji prikazujemo osam razreda. Donji pragovi u milimetrima za jedan sat iznose 0,1 / 2 / 5 / 10 / 15 / 20 / 30 / 60. Razredi se spajaju po cijelim intervalima. Nepoznata boja zaustavlja prikaz.
 - [Katalog Meteosata](https://maps.dwd.de/geoserver/dwd/Satellite_meteosat_1km_euat_rgb_day_hrv_and_night_ir108_3h/wms?service=WMS&request=GetCapabilities&version=1.3.0) daje odvojene RGB i infracrvene prizore ovisno o dobu dana. Koristi se objavljeni korak od tri sata, samo za prošle termine. Zadnja snimka starija od četiri sata posebno je označena. Ne prenosi se na buduće termine.
 - Provjera 24. prosinca 2026. obuhvatila je povijest OPERA-e, 72 termina modela, osam satelitskih termina i slike za područje Hrvatske. Povremeno je DWD vratio HTTP 503. Za privremene pogreške 502, 503 i 504 bez Retry-After klijent jednom ponovno pokušava unutar istog vremenskog ograničenja. Ako snimka nedostaje, uklanja se prethodna slika. U memoriji ostaje najviše 40 komprimiranih PNG-ova do ukupno 6 MB te ograničen broj blokova OPERA-e.
-- [NASA GIBS](https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml) služi kao podloga. U slučaju nedostupnosti reljefa koristi se OpenStreetMap. Odabir podloge ne utječe na meteorološke podatke. Poslužitelji dobivaju izrez karte ili identifikatore pločica, iz kojih je moguće zaključiti približno područje pregleda. Položaj uređaja ne ulazi u te zahtjeve.
+- U 0.5.0 podloga je bila NASA Blue Marble s prikazom ulica kao alternativom. Od 0.6.0 podloge su opisane u nastavku. Odabir podloge ne utječe na meteorološke podatke.
 - Za provjeru pokreni `npm test`, `node --import tsx tests/map-live.ts` i `node --import tsx tests/dwd-live.ts`. Za obje mrežne provjere potreban je pristup službenim izvorima.
+
+## Podloge karte u 0.6.0
+
+Usporedba je napravljena 24. prosinca 2026. na istim koordinatama u Puli. [NASA GIBS WMTS](https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml) u projekciji EPSG:3857 daje `BlueMarble_ShadedRelief_Bathymetry` kao JPEG 256 × 256 do razine 8. Na geografskoj širini Pule jedan korak te mreže odgovara približno 433 m. `Reference_Features` je proziran PNG 256 × 256 do razine 9. Obje su granice potvrđene u katalogu i na stvarnim slikama.
+
+Stara verzija na razini 13 prikazivala je jednu pločicu Blue Marble preko 8 192 CSS piksela, a jednu pločicu granica preko 4 096. Izmjereno u Chromiumu uz zadanu interpolaciju `auto`. Pet dodatnih razina povećalo je podlogu 32 puta po osi. Promjena filtra ne može nadomjestiti podatke koji nedostaju.
+
+| Sloj u 0.6.0 | Izvorna mreža | Najveća razina prikaza | Pločica pri najvećem zumu, DPR 1 / 2 |
+| --- | --- | --- | --- |
+| [EOX WMTS](https://tiles.maps.eox.at/wmts/1.0.0/WMTSCapabilities.xml), `s2cloudless_3857`, matrica `g` | JPEG 256 × 256, razine 0 do 14 | 13 | z13 / z14 |
+| Standardna i tamna karta, OSM | PNG 256 × 256 | 13 | z13 / z14 |
+| Granice NASA GIBS | PNG 256 × 256 | 9 | z9 / z9 |
+
+[Sentinel-2](https://cloudless.eox.at/documentation/introduction) ima razlučivost oko 10 m. To je stariji mozaik koji može imati prijelaze nijansi na moru, kao zapadno od Istre. Za današnju cestovnu mrežu prikladnija je standardna karta. Satelitske snimke oblaka i radar imaju vlastitu prostornu i vremensku rezoluciju. Mreža OPERA-e ostaje 2 km. [Izvori i uvjeti](SOURCES.md#uvjeti-za-kartografske-podloge)
+
+### Zumiranje, učitavanje i predmemorija
+
+- Mjerilo karte od 4 do 13 ostaje isto. Za DPR od 1,5 nadalje glavni sloj traži jednu višu razinu. Slika od 256 piksela zauzima 128 CSS piksela. Pri nižoj gustoći, štednji podataka ili prijavljenoj vezi 2G prikazuje se na 256 CSS piksela. Ograničenje na 2× izbjegava daljnje povećanje prometa na zaslonima 3× i 4×.
+- U `tileGrid.ts` Leafletov `maxNativeZoom` oduzima `zoomOffset` od granice izvora jer ga Leaflet primjenjuje prije izrade URL-a. `maxZoom` ne prelazi tu vrijednost. `detectRetina` je isključen kako se povećanje ne bi primijenilo dvaput. Pločice granica se iznad z9 izostavljaju. Preglednik koristi `image-rendering: auto` za slike karte. Uzorkovanje mjerenja na radarskom platnu ostaje nepromijenjeno.
+- Zahtjevi prate završetak pomicanja i zumiranja. `keepBuffer` čuva do jednog dodatnog reda i stupca već učitanih pločica oko prikaza. Za granice i pri štednji iznosi nula. WebView i preglednik koriste uobičajenu HTTP predmemoriju. EOX je pri provjeri vratio `max-age=604800`. Standardna i tamna koriste isti Leafletov sloj. Filtri ne zahvaćaju radar, postaje ili kontrole.
+- Ako dohvat satelitske karte ne uspije, prikazuje se standardna uz obavijest. Privremena zamjena ne briše odabir u lokalnoj pohrani. Osvježavanje ili povratak veze ponovno pokušava učitati satelitsku kartu. Kad lokalna pohrana nije dostupna, odabir vrijedi samo za trenutni prikaz.
+
+### Ponovljiva provjera
+
+Uz Playwright i Chromium pokreni `npm run map`, zatim `node scripts/check-basemaps.cjs`. Test koristi isti HTML kao aplikacija i privremeno blokira vremenske izvore kako bi zasebno provjerio podlogu. Provjerava adresu središnje pločice, dimenzije i pokrivenost cijelog prikaza. Za meteorološke slojeve koristi `scripts/check-web.cjs` i `scripts/check-gestures.cjs` uz pokrenut lokalni pregled.
+
+| Područje | Razine prikaza | Razine traženih slika |
+| --- | --- | --- |
+| Hrvatska, DPR 1 | 5, 6, 7 | 5, 6, 7 |
+| Istra, DPR 2 | 8, 9 | 9, 10 |
+| Pula, DPR 2 | 8, 11, 13 | 9, 12, 14 |
+
+U prikazu širine 393 i visine 666 CSS piksela na z13 u Puli svaka je podloga imala 24 vidljive pločice. Prijelaz sa standardne na tamnu nije pokrenuo nove zahtjeve. Na z11 i z13 vidljive su luka, obala i glavne prometnice. Dodatno su provjereni prekid veze, povratak s privremene podloge i spremanje odabira. Na z8 u Puli uz simulirani DPR 3 i štednju prometa provjeren je povratak stvarnog kadra OPERA-e.
 
 ## Interaktivna karta u 0.3.0
 

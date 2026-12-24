@@ -43,6 +43,9 @@ async function checkTiles(page, place, zoom, mode = 'satellite') {
       for (const img of map.querySelectorAll('img.leaflet-tile')) {
         const url = new URL(img.src);
         if (url.hostname !== domain) continue;
+        if (satellite && !url.pathname.startsWith('/wmts/1.0.0/s2cloudless-2025_3857/default/g/')) {
+          throw Error('Wrong satellite vintage: ' + img.src);
+        }
         const r = img.getBoundingClientRect();
         const width = Math.min(r.right, bounds.right) - Math.max(r.left, bounds.left);
         const height = Math.min(r.bottom, bounds.bottom) - Math.max(r.top, bounds.top);
@@ -69,8 +72,14 @@ async function checkTiles(page, place, zoom, mode = 'satellite') {
   const { tiles, dpr } = await result.jsonValue();
   await result.dispose();
   assert.equal(await page.isVisible('#nasa'), mode === 'satellite' && zoom <= 9);
-  assert.equal(await page.isVisible('#eox'), mode === 'satellite');
+  assert.equal(await page.isVisible('#satCredit'), mode === 'satellite');
   if (zoom > 9) assert.equal(await page.locator('.outline img').count(), 0);
+  assert.equal(await page.textContent('#satCredit'), 'EOX 2025');
+  assert.match(await page.textContent('#satSource'), /Copernicus Sentinel data 2025/);
+  assert.equal(
+    await page.getAttribute('#satLicense', 'href'),
+    'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+  );
   const level = zoom + (dpr === 2 ? 1 : 0);
   const { lat, lon } = centers[place] || { lat: 45.16, lon: 16.2 };
   const x = Math.floor(((lon + 180) / 360) * 2 ** level);

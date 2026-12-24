@@ -194,7 +194,7 @@ internal fun downloadWeek(stations: Set<String>): Data {
         conn.connectTimeout = 6500
         conn.readTimeout = 15000
         conn.useCaches = false
-        conn.setRequestProperty("User-Agent", "MeteoRadar/0.6.0 (Android widget)")
+        conn.setRequestProperty("User-Agent", "MeteoRadar/0.7.0 (Android widget)")
         conn.setRequestProperty("Accept-Encoding", "gzip")
         require(conn.responseCode == 200 && conn.contentLength <= WEEK_LIMIT)
         conn.inputStream.buffered().use { body ->

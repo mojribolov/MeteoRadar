@@ -14,6 +14,7 @@ import {
   WifiOff,
   ExternalLink,
 } from 'lucide-react-native';
+import satellite from '../radar/satellite.json';
 import { sunCalcLicense } from './SunCalcLicense';
 import { Station } from '../data';
 import { Preferences, searchKey, stationKey, temp } from '../preferences';
@@ -270,7 +271,7 @@ export function Settings({
         </Card>
       )}
       <Card>
-        <Heading Icon={CloudSun}>MeteoRadar · 0.6.0</Heading>
+        <Heading Icon={CloudSun}>MeteoRadar · 0.7.0</Heading>
         <T regular color={c.muted}>
           {hr
             ? 'Neovisna aplikacija. Za službena upozorenja provjeri meteo.hr.'
@@ -290,9 +291,16 @@ export function Settings({
           EUMETNET OPERA / DWD ICON-EU · CC BY 4.0
         </T>
         <T regular color={c.muted}>
-          EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus
-          Sentinel data 2016) · CC BY 4.0
+          {satellite.attribution}
         </T>
+        <Pressable
+          accessibilityRole="link"
+          style={s.row}
+          onPress={() => void Linking.openURL(satellite.licenseUrl)}
+        >
+          <T color={c.primary}>{satellite.label} · {satellite.license}</T>
+          <ExternalLink color={c.primary} size={16} />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: license }}

@@ -2,7 +2,7 @@ import * as L from 'leaflet';
 import { Basemap, basemapChoice, Connection, lastOutlineZoom, tileGrid } from './tileGrid';
 
 const preference = 'meteoradar.basemap.v1';
-const mosaic = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg';
+declare const MR_SATELLITE: typeof import('../satellite.json');
 const boundaries =
   'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Reference_Features/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png';
 
@@ -23,9 +23,17 @@ export function basemaps(
         ? 'no-referrer'
         : 'strict-origin-when-cross-origin',
   });
-  const satellite = L.tileLayer(mosaic, { ...grid('satellite'), className: 'mosaic' });
+  const satellite = L.tileLayer(MR_SATELLITE.tiles, { ...grid('satellite'), className: 'mosaic' });
   const streets = L.tileLayer(streetUrl, { ...grid('streets'), className: 'streets' });
   const outlines = L.tileLayer(boundaries, { ...grid('outlines'), className: 'outline', zIndex: 2 });
+  function credit(id: string, label: string, url: string) {
+    const link = el(id) as HTMLAnchorElement;
+    link.textContent = label;
+    link.href = url;
+  }
+  credit('satCredit', MR_SATELLITE.label, MR_SATELLITE.homepage);
+  credit('satSource', MR_SATELLITE.attribution, MR_SATELLITE.sourceUrl);
+  credit('satLicense', MR_SATELLITE.license, MR_SATELLITE.licenseUrl);
   const buttons = { satellite: el('terrain'), standard: el('roads'), dark: el('dark') };
   let choice: Basemap = 'satellite';
   try {
@@ -39,7 +47,7 @@ export function basemaps(
     const zoom = map.getZoom();
     container.dataset.zoom = String(zoom);
     const photo = active === satellite;
-    el('eox').hidden = !photo;
+    el('satCredit').hidden = !photo;
     el('nasa').hidden = !photo || zoom > lastOutlineZoom;
     el('osm').hidden = photo && zoom > lastOutlineZoom;
   }

@@ -10,6 +10,8 @@ import { cities, MapConfig } from './cities';
 import { discover, amounts, swatches, hour, ImageCache, WmsFrame } from './dwd';
 import { buildFrames, product, periods, Frame } from './timeline';
 declare const MR_CONFIG: MapConfig;
+declare const MR_SATELLITE: typeof import('../satellite.json');
+declare const MR_PILOT: boolean;
 const { hr, station } = MR_CONFIG;
 const t = (a: string, b: string) => (hr ? a : b);
 const el = (id: string) => document.getElementById(id)!;
@@ -38,7 +40,7 @@ const date = new Intl.DateTimeFormat('hr-HR', {
 const when = (at: number) => fmt.format(new Date(at));
 const day = (at: number) => date.format(new Date(at));
 const start: L.LatLngTuple = station ? [station.lat, station.lon] : [45.16, 16.2];
-const zoom = station ? 8 : 7;
+const zoom = MR_PILOT ? maxMapZoom : station ? 8 : 7;
 const map = L.map('map', {
   center: start,
   zoom,
@@ -203,7 +205,9 @@ function tabs() {
   el('satellite').setAttribute('aria-pressed', String(period === 'satellite'));
   if (period === 'recent' && !prediction.length) {
     const status = document.createElement('button');
-    status.textContent = modelError ? t('Ponovi prognozu', 'Retry forecast') : t('Prognoza…', 'Forecast…');
+    status.textContent = modelError
+      ? t('Ponovi prognozu', 'Retry forecast')
+      : t('Prognoza…', 'Forecast…');
     status.disabled = !modelError;
     status.onclick = () => void modelCatalog(true);
     bar.appendChild(status);
@@ -548,8 +552,12 @@ el('dark').textContent = t('Tamna', 'Dark');
 el('mapFallback').textContent = t('Satelitska podloga nije dostupna', 'Satellite basemap unavailable');
 el('satLabel').textContent = t('Meteosat · svaka 3 sata', 'Meteosat · every 3 hours');
 el('about').textContent = t(
-  'Vrijeme za Zagreb. Plava crta označava mjerenja, žuta prognozu. Oznake DHMZ-a prikazuju vrijeme postaje ili prognozu za mjesto u odabranom satu. Satelitska podloga je mozaik iz 2016. Snimke naoblake potraži na zasebnoj traci Meteosata.',
-  'Zagreb time. Blue marks observations, yellow shows forecasts. DHMZ labels show station readings with their own time or a town forecast at the selected hour. The satellite basemap is a 2016 mosaic. Cloud imagery is on the separate Meteosat timeline.',
+  'Vrijeme za Zagreb. Plava crta označava mjerenja, žuta prognozu. Oznake DHMZ-a prikazuju vrijeme postaje ili prognozu za mjesto u odabranom satu. ' +
+    MR_SATELLITE.hr +
+    ' Snimke naoblake potraži na zasebnoj traci Meteosata.',
+  'Zagreb time. Blue marks observations, yellow shows forecasts. DHMZ labels show station readings with their own time or a town forecast at the selected hour. ' +
+    MR_SATELLITE.en +
+    ' Cloud imagery is on the separate Meteosat timeline.',
 );
 el('missing').textContent = t('Bez radarskog podatka', 'No radar data');
 el('changes').textContent = t(

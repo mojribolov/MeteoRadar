@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { AppState, Linking } from 'react-native';
 import WebView from 'react-native-webview';
+import satellite from '../radar/satellite.json';
 
 const local = 'https://meteoradar.invalid/';
 const sources = [
   'https://www.dwd.de/copyright',
-  'https://maps.eox.at/',
-  'https://cloudless.eox.at/',
-  'https://eox.at/',
+  satellite.homepage,
+  satellite.sourceUrl,
+  satellite.licenseUrl,
   'https://www.earthdata.nasa.gov/data/tools/worldview',
   'https://www.eumetsat.int/',
   'https://meteo.hr/',
@@ -42,7 +43,7 @@ export function MapSurface({ html, title, payload }: { html: string; title: stri
       onLoad={send}
       accessibilityLabel={title}
       originWhitelist={['*']}
-      applicationNameForUserAgent="MeteoRadar/0.6.0 (hr.rasodigital.meteoradar; github.com/mojribolov/MeteoRadar)"
+      applicationNameForUserAgent="MeteoRadar/0.7.0 (hr.rasodigital.meteoradar; github.com/mojribolov/MeteoRadar)"
       allowFileAccess={false}
       allowFileAccessFromFileURLs={false}
       allowUniversalAccessFromFileURLs={false}

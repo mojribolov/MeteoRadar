@@ -156,7 +156,7 @@ private fun download(feed: Feed): Download {
         conn.connectTimeout = 6500
         conn.readTimeout = 8000
         conn.useCaches = false
-        conn.setRequestProperty("User-Agent", "MeteoRadar/0.6.0 (Android widget)")
+        conn.setRequestProperty("User-Agent", "MeteoRadar/0.7.0 (Android widget)")
         require(conn.responseCode == 200)
         val max = if (feed == Feed.RADAR) 2_000_000 else 512_000
         val bytes = ByteArrayOutputStream()

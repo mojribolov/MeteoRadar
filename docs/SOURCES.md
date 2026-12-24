@@ -1,6 +1,6 @@
 # Izvori podataka i obrada
 
-**Izvor: DHMZ, Državni hidrometeorološki zavod.** Sve navedene adrese odgovorile su s HTTP 200 pri provjeri 23. prosinca 2026. oko 10.58 po zagrebačkom vremenu. Provjerena je struktura svih deset XML datoteka i animiranog GIF-a. Brojevi ispod opisuju tu provjeru i mogu se promijeniti.
+**Izvor: DHMZ, Državni hidrometeorološki zavod.** Prvih deset XML datoteka i animirani GIF provjereni su 23. prosinca 2026. oko 10.58 po zagrebačkom vremenu. Ponovljena provjera 24. prosinca uključila je i XML s meteogramima. Svih dvanaest adresa odgovorilo je s HTTP 200. Brojevi ispod opisuju tu provjeru i mogu se promijeniti.
 
 ## Dozvole i radar
 
@@ -25,6 +25,24 @@ Usporedba službenih tablica za [Hrvatsku](https://meteo.hr/podaci.php?section=p
 
 GPS odabir koristi udaljenost po velikoj kružnici do najbliže hrvatske postaje unutar 100 km. Granica je odluka aplikacije kako udaljene lokacije ne bi dobile podatke iz Hrvatske. Aplikacija ne šalje GPS koordinate DHMZ-u. Dodatna mjerenja vežu se samo na točno podudaranje imena, uz uklanjanje zvjezdice na kraju oznake postaje. Nisu nužno iz istog sata kao temperatura zraka.
 
+## Prognoza po satima
+
+[Meteogrami DHMZ-a](https://meteo.hr/7d_graf_i_simboli.xml) navedeni su u službenom katalogu XML-a pod Otvorenom dozvolom. Provjera 24. prosinca 2026. u 6.10 po zagrebačkom vremenu potvrdila je 323 prognostičke lokacije. Među njima su i lokacije bez postaje za trenutačna mjerenja. Aplikacija polazi od postaje. Za 23 od 24 hrvatske postaje s jutarnjim mjerenjima pronađen je odgovarajući meteogram.
+
+Prema [opisu DHMZ-a](https://meteo.hr/prognoze.php?param=7d&section=prognoze_model), riječ je o automatskoj prognozi. Za prva 72 sata koristi se ALADIN-HR uz dodatne prilagodbe. Lokalna prognoza može se razlikovati od regionalne koju daje prognostičar. Regionalni minimum i maksimum preuzimaju se zasebno. Satni prikaz ne predviđa putanju oborina na radaru.
+
+- Korijenski element `sedamdana` sadrži vrijeme izmjene u `izmjena` te po jedan `grad` za svako mjesto. Iz naziva postaje bira se točno ime ili jedno od dogovorenih imena u `src/data/hourly.ts`. Za postaju Split-Marjan prikazuje se prognoza za Split, a za Pula-aerodrom prognoza za Zračnu luku Pula. Ne odabire se proizvoljno obližnje mjesto. Europska mjerenja nisu povezana s hrvatskim meteogramima.
+- Pojedini element `dan` označava termin. Atributi `datum` i `sat` odnose se na lokalno vrijeme u Hrvatskoj. Atribut `leadtime` označava koliko je sati prošlo od početka modela. Razlikuje dva jesenska termina u 2 sata. Od prva 72 sata modela prikazuje se do 48 sljedećih punih sati. Izostavljaju se termini bez valjane temperature. Kasniji razmaci od tri ili šest sati ne nadopunjavaju se izmišljenim vrijednostima.
+- `t_2m` je temperatura zraka u °C na visini od dva metra. Broj u polju `simbol` odgovara [službenoj legendi](https://meteo.hr/prognoze.php?param=meteoroloski_simboli&section=prognoze_model). Nastavak `n` označava noć. `vjerojatnost` označava vjerojatnost oborine u postocima za taj termin. `vjetar` daje smjer i razred jačine. Primjerice, NE2 označava sjeveroistočni vjetar umjerene jačine. Broj se ne prikazuje kao brzina u m/s. C0 označava tišinu.
+- XML je pri provjeri zauzimao oko 6,6 MB nakon raspakiravanja. Poslužitelj podržava gzip. Aplikacija u zasebnom zahtjevu preuzima zajedničku datoteku za cijelu Hrvatsku. U XML stablo pretvara samo odabranu lokaciju. Na uređaju trajno sprema samo obrađene termine posjećenih lokacija. Promjena postaje ne zahtijeva novi prijenos dok se koristi ista datoteka. U arhivskom HTML-u datoteka je komprimirana i za njezin prikaz potreban je preglednik s podrškom za DecompressionStream.
+- Automatska provjera radi u prvom planu jednom na sat, poslije pogreške nakon pet minuta. Ručno osvježavanje preskače razmak. Granica je 20 sekundi po zahtjevu. Aplikacija izostavlja prošle termine, a prognozu stariju od 12 sati od objavljene izmjene označava zastarjelom. U slučaju gubitka mreže koristi posljednju spremljenu prognozu za isti naziv. Android widgeti i dalje koriste regionalnu dnevnu prognozu i ne preuzimaju dodatni XML.
+
+## Podaci o postaji
+
+Koordinate u hrvatskom XML-u služe za izbor do četiri druge postaje unutar 100 km od odabrane. Udaljenost se računa po velikoj kružnici. Navedena udaljenost odnosi se na dvije postaje, a korisnikove koordinate ostaju izvan izračuna.
+
+[SunCalc 1.9.0](https://github.com/mourner/suncalc) lokalno procjenjuje izlazak i zalazak Sunca i Mjeseca na koordinatama postaje, bez utjecaja reljefa. Za hrvatski datum uzimaju se odgovarajući mjesečevi događaji iz dvaju UTC dana. Postotak označava osvijetljeni dio Mjeseca u 12 sati UTC. To su astronomske procjene odvojene od mjerenja DHMZ-a. Tekst licence nalazi se u postavkama. Europske postaje bez koordinata nemaju taj prikaz.
+
 ## Prognoza i upozorenja
 
 | Podaci | XML struktura i ograničenja |
@@ -42,14 +60,14 @@ Prikaz CAP-a uključuje javna stvarna upozorenja kojima valjanost još nije iste
 ## Preuzimanje i lokalna pohrana aplikacije
 
 - Izvorni klijent preuzima XML preko HTTPS-a. Za lokalni web pregled poslužitelj prosljeđuje samo unaprijed popisane adrese preko putanje `/dhmz/`. Tijekom provjere na odgovorima nije bilo zaglavlja Access-Control-Allow-Origin.
-- Aplikacija čuva posljednji valjani XML i vrijeme preuzimanja zasebno za svaki izvor. Pogreška jednog izvora ne briše ostale podatke. Ako je pohrana onemogućena, preuzeti podaci ostaju u memoriji do zatvaranja.
+- Za izvornih deset XML izvora aplikacija zasebno čuva posljednji valjani XML i vrijeme preuzimanja. Meteogrami imaju zasebnu predmemoriju opisanu iznad. Pogreška jednog izvora ne briše ostale podatke. Ako je pohrana onemogućena, preuzeti podaci ostaju u memoriji do zatvaranja.
 - Pri automatskom osvježavanju između dohvata pojedinog izvora prolazi najmanje 10 minuta za CAP, 15 za hrvatske postaje, 30 za Europu i UV, 45 za današnju prognozu, a 60 za preostale XML datoteke. Ručno osvježavanje preskače taj razmak. Istodobno se izvršava do pet zahtjeva s rokom od deset sekundi po zahtjevu.
 - Pragovi starosti su dva sata za Hrvatsku i UV, četiri sata za Europu, 15 sati za more, 26 sati za snijeg i 27 sati za oborinu. Termin više od pet minuta u budućnosti također je sumnjiv. Prognoze stare više od 12 sati od preuzimanja ili izdane prije današnjeg dana označene su zastarjelima. Istekli dani se izostavljaju.
 - Upozorenja se smatraju nepouzdanima nakon 30 minuta bez novog dohvata, ako nema valjane poruke ili je poruka starija od 48 sati. Nakon ponoći stara poruka bez važećih upozorenja ne može potvrditi stanje novoga dana.
 - Sat se za hrvatske postaje računa prema sadašnjem europskom pravilu ljetnog i zimskog vremena. U slučaju dvostrukog sata pri povratku na zimsko vrijeme lokalni zapis bez vremenske zone tumači se kao raniji od dva moguća termina.
 
-Automatske provjere su u `tests/data.test.ts`. Mali XML primjeri u testovima nikad se ne učitavaju u aplikaciji.
+Automatske provjere su u `tests/data.test.ts` i `tests/hourly.test.ts`. Mali XML primjeri u testovima nikad se ne učitavaju u aplikaciji.
 
 ## Ponovna provjera izvora
 
-Nakon instalacije ovisnosti naredba `node --import tsx tests/data-live.ts` preuzima i parsira svih deset XML datoteka te provjerava zaglavlje, dimenzije i oznaku ponavljanja GIF-a. Broj uz izvor označava ukupan broj zapisa, pa CAP uključuje oba jezika. Skripta ispisuje pogreške po izvoru. Ne zapisuje datoteke. Za ručnu provjeru već preuzetih datoteka dodati putanju do mape na kraj naredbe. U razvojnim okruženjima s proxyjem Node 24 podržava dodatnu opciju `--use-env-proxy`.
+Nakon instalacije ovisnosti naredba `node --import tsx tests/data-live.ts` preuzima i parsira jedanaest XML datoteka te provjerava zaglavlje, dimenzije i oznaku ponavljanja GIF-a. Broj uz izvor označava ukupan broj zapisa, pa CAP uključuje oba jezika. Skripta ispisuje pogreške po izvoru. Ne zapisuje datoteke. Za ručnu provjeru već preuzetih datoteka dodati putanju do mape na kraj naredbe. U razvojnim okruženjima s proxyjem Node 24 podržava dodatnu opciju `--use-env-proxy`.

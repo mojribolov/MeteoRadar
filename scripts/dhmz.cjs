@@ -25,6 +25,7 @@ const routes = new Map(
       name,
   ]),
 );
+routes.set('7d_graf_i_simboli.xml', 'https://meteo.hr/7d_graf_i_simboli.xml');
 const cache = new Map(),
   pending = new Map();
 async function request(name) {

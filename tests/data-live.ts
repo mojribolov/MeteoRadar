@@ -1,4 +1,5 @@
 /** Optional integration check. Run explicitly, not as part of the offline test suite. */
+import { readMeteogram, meteogramUrl, parsePlace, forecastPlace } from '../src/data/hourly';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseFeed, sources, type Feed } from '../src/data/xml';
@@ -14,8 +15,15 @@ async function read(url: string) {
 
 async function check() {
   const store: DataStore = {};
-  const keys: (Feed | 'gif')[] = [...Object.keys(sources) as Feed[], 'gif'];
+  let hourly: ReturnType<typeof readMeteogram> | undefined;
+  const keys: (Feed | 'gif' | 'hourly')[] = [...Object.keys(sources) as Feed[], 'gif', 'hourly'];
   const jobs = await Promise.allSettled(keys.map(async key => {
+    if (key === 'hourly') {
+      hourly = readMeteogram((await read(meteogramUrl)).toString('utf8'));
+      const sample = parsePlace(hourly, 'Zagreb-Maksimir');
+      if (!sample?.hours.length) throw Error('Nedostaje prognoza po satima za Zagreb-Maksimir');
+      return sample.hours.length + ' h · ' + new Date(sample.issued).toISOString();
+    }
     if (key === 'gif') {
       const buf = await read('https://vrijeme.hr/anim_kompozit.gif');
       if (!buf.toString('ascii', 0, 6).startsWith('GIF') || buf.at(-1) !== 59
@@ -36,6 +44,11 @@ async function check() {
   });
   const result = snapshot(store, [], false);
   const local = result.stations.filter(s => !s.eu);
+  if (hourly) {
+    const feed = hourly;
+    const matched = local.filter(st => parsePlace(feed, forecastPlace(st)!));
+    console.log('S meteogramom', matched.length, '/', local.length);
+  }
   const missing = local.filter(s => !forecastFor(result, s, 'hr').length);
   if (missing.length) console.warn('Postaje bez prognoze', missing.map(s => s.name));
   if (result.alertsStale) console.warn('Aktualnost upozorenja nije potvrđena.');

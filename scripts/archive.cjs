@@ -3,6 +3,7 @@
 const fs = require('node:fs'),
   path = require('node:path');
 const { routes } = require('./dhmz.cjs');
+const { gzipSync } = require('node:zlib');
 async function run() {
   const target = process.argv[2] || 'build/MeteoRadar.html';
   const base = path.resolve('dist');
@@ -14,10 +15,13 @@ async function run() {
       if (!res.ok) throw Error('HTTP ' + res.status + ' ' + name);
       const bytes = Buffer.from(await res.arrayBuffer());
       if (!bytes.length || bytes.length > 8000000) throw Error('Invalid size ' + name);
+      // A raw national meteogram would add almost 9 MB of Base64 to the preview.
+      const compress = name === '7d_graf_i_simboli.xml';
       archive['/dhmz/' + name] = [
-        bytes.toString('base64'),
+        (compress ? gzipSync(bytes) : bytes).toString('base64'),
         res.headers.get('content-type'),
         res.headers.get('last-modified'),
+        compress,
       ];
     }),
   );
@@ -34,8 +38,10 @@ async function run() {
      window.fetch=async (url,options)=>{
        const item=entries[String(url)];
        if(!Array.isArray(item))return fallback(url,options);
-       const [body,type,modified]=item;
-       return new Response(Uint8Array.from(atob(body),c=>c.charCodeAt(0)),{headers:{'Content-Type':type,...(modified?{'Last-Modified':modified}:{})}});
+       const [body,type,modified,compressed]=item;
+       const bytes=Uint8Array.from(atob(body),c=>c.charCodeAt(0));
+       const data=compressed?new Response(bytes).body.pipeThrough(new DecompressionStream('gzip')):bytes;
+       return new Response(data,{headers:{'Content-Type':type,...(modified?{'Last-Modified':modified}:{})}});
      };
    })();
   </script>`;

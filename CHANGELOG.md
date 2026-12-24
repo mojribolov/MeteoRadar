@@ -1,5 +1,11 @@
 # Povijest izmjena
 
+## 0.7.0, testna verzija od 24. prosinca 2026.
+
+- Satelitska karta učitava mozaik EOX 2025. Godina, atribucija i uvjeti dostupni su na karti i u postavkama. Izdanje je za nekomercijalno testiranje.
+- Sačuvani su odabir podloge, vremenska traka, animacija, postaje i šest Android widgeta. Provjeren je povratak nakon prekida veze.
+- Dodani su zasebni alati za izradu i provjeru pločica Copernicus 2026 za Pulu. Jedan prolaz satelita može se pregledati bez prijave. Za tromjesečni je mozaik potvrđen katalog. Preuzimanje njegovih izvornih kanala zahtijeva autorizaciju. U APK nisu dodane lokalne pločice ni ključevi.
+
 ## 0.6.0, testna verzija od 24. prosinca 2026.
 
 - U slojevima radara može se odabrati satelitska, standardna ili tamna karta. Odabir se čuva na uređaju. Na istom mjestu ostaju postaja, odabrano vrijeme i prozirnost oborine.

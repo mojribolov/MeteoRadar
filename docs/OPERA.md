@@ -11,19 +11,19 @@ Dana 23. prosinca 2026. provjereni su javni [ORD API](https://eumetnet.github.io
 - U 0.5.0 podloga je bila NASA Blue Marble s prikazom ulica kao alternativom. Od 0.6.0 podloge su opisane u nastavku. Odabir podloge ne utječe na meteorološke podatke.
 - Za provjeru pokreni `npm test`, `node --import tsx tests/map-live.ts` i `node --import tsx tests/dwd-live.ts`. Za obje mrežne provjere potreban je pristup službenim izvorima.
 
-## Podloge karte u 0.6.0
+## Podloge karte u 0.7.0
 
 Usporedba je napravljena 24. prosinca 2026. na istim koordinatama u Puli. [NASA GIBS WMTS](https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml) u projekciji EPSG:3857 daje `BlueMarble_ShadedRelief_Bathymetry` kao JPEG 256 × 256 do razine 8. Na geografskoj širini Pule jedan korak te mreže odgovara približno 433 m. `Reference_Features` je proziran PNG 256 × 256 do razine 9. Obje su granice potvrđene u katalogu i na stvarnim slikama.
 
 Stara verzija na razini 13 prikazivala je jednu pločicu Blue Marble preko 8 192 CSS piksela, a jednu pločicu granica preko 4 096. Izmjereno u Chromiumu uz zadanu interpolaciju `auto`. Pet dodatnih razina povećalo je podlogu 32 puta po osi. Promjena filtra ne može nadomjestiti podatke koji nedostaju.
 
-| Sloj u 0.6.0 | Izvorna mreža | Najveća razina prikaza | Pločica pri najvećem zumu, DPR 1 / 2 |
+| Sloj u 0.7.0 | Izvorna mreža | Najveća razina prikaza | Pločica pri najvećem zumu, DPR 1 / 2 |
 | --- | --- | --- | --- |
-| [EOX WMTS](https://tiles.maps.eox.at/wmts/1.0.0/WMTSCapabilities.xml), `s2cloudless_3857`, matrica `g` | JPEG 256 × 256, razine 0 do 14 | 13 | z13 / z14 |
+| [EOX WMTS](https://tiles.maps.eox.at/wmts/1.0.0/WMTSCapabilities.xml), `s2cloudless-2025_3857`, matrica `g` | JPEG 256 × 256, razine 0 do 14 | 13 | z13 / z14 |
 | Standardna i tamna karta, OSM | PNG 256 × 256 | 13 | z13 / z14 |
 | Granice NASA GIBS | PNG 256 × 256 | 9 | z9 / z9 |
 
-[Sentinel-2](https://cloudless.eox.at/documentation/introduction) ima razlučivost oko 10 m. To je stariji mozaik koji može imati prijelaze nijansi na moru, kao zapadno od Istre. Za današnju cestovnu mrežu prikladnija je standardna karta. Satelitske snimke oblaka i radar imaju vlastitu prostornu i vremensku rezoluciju. Mreža OPERA-e ostaje 2 km. [Izvori i uvjeti](SOURCES.md#uvjeti-za-kartografske-podloge)
+[Sentinel-2](https://cloudless.eox.at/documentation/introduction) ima razlučivost oko 10 m. U 0.7.0 mozaik iz 2025. zamijenio je izdanje iz 2016. Metri po pikselu i ograničenje zumiranja ostaju isti. Za današnju cestovnu mrežu prikladnija je standardna karta. Satelitske snimke oblaka i radar imaju vlastitu prostornu i vremensku rezoluciju. Mreža OPERA-e ostaje 2 km. [Izvori i uvjeti](SOURCES.md#uvjeti-za-kartografske-podloge)
 
 ### Zumiranje, učitavanje i predmemorija
 
@@ -43,6 +43,10 @@ Uz Playwright i Chromium pokreni `npm run map`, zatim `node scripts/check-basema
 | Pula, DPR 2 | 8, 11, 13 | 9, 12, 14 |
 
 U prikazu širine 393 i visine 666 CSS piksela na z13 u Puli svaka je podloga imala 24 vidljive pločice. Prijelaz sa standardne na tamnu nije pokrenuo nove zahtjeve. Na z11 i z13 vidljive su luka, obala i glavne prometnice. Dodatno su provjereni prekid veze, povratak s privremene podloge i spremanje odabira. Na z8 u Puli uz simulirani DPR 3 i štednju prometa provjeren je povratak stvarnog kadra OPERA-e.
+
+### Lokalni pregled Pule iz 2026.
+
+U provjeri 24. prosinca 2026. [snimka Sentinel-2A od 14. kolovoza](../tools/copernicus/SCENE.md) dala je 16 pločica na z13 i 56 na z14. JPEG-ovi ukupno zauzimaju 1 658 378 bajtova. Za lokalnu provjeru u prikazu radara na z13 učitano je šest pločica pri DPR 1 i dvadeset pri DPR 2. Uz snimku je učitan stvarni kadar OPERA-e. Odvojeno je testirano zumiranje izvanmrežnog HTML-a. Prikaz koristi XYZ s redoslijedom z/x/y. EOX WMTS u aplikaciji koristi z/y/x. [Priprema tromjesečnog proizvoda](../tools/copernicus/README.md) odvojena je od te provjere.
 
 ## Interaktivna karta u 0.3.0
 

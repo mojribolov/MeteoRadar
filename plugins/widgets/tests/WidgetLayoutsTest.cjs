@@ -13,6 +13,43 @@ function read(dir, name) {
   return xml;
 }
 
+const ids = xml => [...xml.matchAll(/@\+id\/(mr_\w+)/g)].map(m => m[1]);
+const daily = ['forecastclock', 'details', 'overview'];
+
+function checkVariant(kind, name, count) {
+  const steady = read('layout', name);
+  const motion = read('layout', name + '_motion');
+  assert.doesNotMatch(steady, /<ViewFlipper|android:autoStart|_motion"/);
+  for (const xml of [steady, motion]) {
+    assert.doesNotMatch(xml, /@string\/mr_(sample|example)|mr_preview_scope/);
+    assert.doesNotMatch(xml, /@\+id\/mr_(stamp|region)"/);
+    assert.equal(new Set(ids(xml)).size, ids(xml).length, name);
+    for (let i = 0; i < 7; i++) {
+      for (const field of ['day', 'symbol', 'range']) {
+        const exists = i < count || (kind === 'small' && field === 'range' && i === 0);
+        assert.equal(ids(xml).includes('mr_' + field + i), exists, name + ' ' + field + i);
+      }
+    }
+    if (kind === 'forecastclock' && count === 4) {
+      assert.ok(xml.indexOf('id/mr_day0"') < xml.indexOf('id/mr_range0"'));
+      assert.ok(xml.indexOf('id/mr_range0"') < xml.indexOf('id/mr_symbol0"'));
+    }
+  }
+  const moving = [...motion.matchAll(/<ViewFlipper ([^>]+)>([\s\S]*?)<\/ViewFlipper>/g)];
+  assert.equal(moving.length, count + 1, name);
+  for (const [, attrs, children] of moving) {
+    const key = attrs.match(/id\/(mr_(?:icon|symbol\d))_motion"/)?.[1];
+    assert.ok(key, attrs);
+    assert.match(attrs, /android:autoStart="true"/);
+    assert.match(attrs, /android:inAnimation="@android:anim\/fade_in"/);
+    assert.match(attrs, /android:outAnimation="@android:anim\/fade_out"/);
+    assert.ok(Number(attrs.match(/android:flipInterval="(\d+)"/)?.[1]) >= 900);
+    assert.equal((children.match(/<ImageView /g) || []).length, 4);
+    assert.deepEqual(ids(children), [key, key + '_f1', key + '_f2', key + '_f3']);
+  }
+  assert.deepEqual(ids(motion).filter(key => !/_(?:motion|f[1-3])$/.test(key)), ids(steady));
+}
+
 const kinds = ['small', 'clock', 'forecastclock', 'details', 'overview', 'radar'];
 for (const kind of kinds) {
   const name = 'mr_' + kind;
@@ -37,7 +74,6 @@ for (const kind of kinds) {
   }
   assert.match(read('drawable', name + '_preview'), /<vector/);
   for (const [, icon] of preview.matchAll(/@drawable\/(mr_\w+)/g)) read('drawable', icon);
-  const ids = xml => [...xml.matchAll(/@\+id\/(mr_\w+)/g)].map(m => m[1]);
   assert.deepEqual(ids(actual), ids(preview), name);
   assert.equal(new Set(ids(actual)).size, ids(actual).length, name);
   if (kind === 'forecastclock') {
@@ -46,7 +82,11 @@ for (const kind of kinds) {
       assert.ok(ids(actual).includes('mr_' + id), id);
     }
   }
-  if (['forecastclock', 'details', 'overview'].includes(kind)) {
+  assert.doesNotMatch(preview, /<ViewFlipper|android:autoStart/);
+  if (kind !== 'radar') checkVariant(kind, name, daily.includes(kind) ? 7 : 0);
+  else assert.doesNotMatch(actual, /<ViewFlipper|android:autoStart/);
+  if (daily.includes(kind)) {
+    checkVariant(kind, name + '_4', 4);
     for (const field of ['day', 'range', 'symbol']) {
       for (let i = 0; i < 7; i++) assert.ok(ids(actual).includes('mr_' + field + i), field + i);
     }

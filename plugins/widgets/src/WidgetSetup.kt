@@ -20,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Switch
 import java.text.Collator
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -44,6 +45,8 @@ class WidgetSetup : Activity() {
     private lateinit var theme: Button
     private lateinit var language: Button
     private lateinit var units: Button
+    private lateinit var forecastLength: Button
+    private lateinit var animated: Switch
     private lateinit var transparency: SeekBar
     private var selected: String? = null
     private var pendingLookup = false
@@ -59,8 +62,9 @@ class WidgetSetup : Activity() {
             finish()
             return
         }
-        val clock = provider.className == ForecastClockProvider::class.java.name
-        val radar = provider.className == RadarProvider::class.java.name
+        val kind = Kind.entries.first { it.provider.name == provider.className }
+        val clock = kind == Kind.FORECAST_CLOCK
+        val radar = kind == Kind.RADAR
         val preferences = prefs()
         english = preferences.getBoolean("$id.en", false)
         selected = state?.getString("station") ?: preferences.getString("$id.station", null)
@@ -159,6 +163,31 @@ class WidgetSetup : Activity() {
         }
         if (radar) label(t("Radar prikazuje cijelu Hrvatsku. Dodir naziva postaje otvara lokalna mjerenja.",
             "The radar covers Croatia. Tap the station name for local observations."))
+        if (kind.days) {
+            val stored = preferences.getInt("$id.days", DEFAULT_DAYS)
+            val days = widgetDays(state?.getInt("days", stored) ?: stored)
+            forecastLength = picker(t("Trajanje prognoze", "Forecast length"),
+                listOf(t("4 dana", "4 days"), t("7 dana", "7 days")), if (days == 4) 0 else 1)
+            label(t("Za oba prikaza dodaj ovaj widget dvaput i odaberi različit broj dana.",
+                "For both views, add this widget twice and select a different number of days for each."), 6)
+        }
+        if (kind.weather) {
+            val stored = preferences.getBoolean("$id.animated", true)
+            animated = Switch(this).apply {
+                text = t("Animirane ikone", "Animated icons")
+                textSize = 16f
+                setTextColor(Color.WHITE)
+                minHeight = px(48)
+                setPadding(px(16), px(8), px(16), px(8))
+                background = panel("#143B56")
+                thumbTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(Color.parseColor("#FFCB35"), Color.parseColor("#BBD9ED"))
+                )
+                isChecked = state?.getBoolean("animated", stored) ?: stored
+                attach(this, 15)
+            }
+        }
         theme = picker(t("Tema", "Theme"), listOf(t("Automatska", "System"), t("Svijetla", "Light"), t("Tamna", "Dark")),
             state?.getInt("theme") ?: preferences.getInt("$id.theme", if (clock) 2 else 0))
         language = picker(t("Jezik widgeta", "Widget language"), listOf("Hrvatski", "English"),
@@ -188,9 +217,9 @@ class WidgetSetup : Activity() {
         }
         if (clock) label(t("Za potpuno prozirnu pozadinu postavi 100 %.",
             "Set 100% for a fully transparent background."), 0)
-        if (Kind.entries.any { it.provider.name == provider.className && it.days }) {
-            label(t("Sedam dana · Najniža / najviša temperatura. Zvjezdica označava raspon dostupnih termina modela za mjesto. Ostali dani prikazuju regionalnu prognozu.",
-                "Seven days · Low / high. An asterisk marks the range of available local model times. Other days show the regional forecast."))
+        if (kind.days) {
+            label(t("Temperature su prikazane od najniže do najviše. Zvjezdica označava raspon dostupnih termina modela za mjesto. Ostali dani prikazuju regionalnu prognozu.",
+                "Temperatures are shown as low / high. An asterisk marks the range of available local model times. Other days show the regional forecast."))
         }
         label(t("Izvor: DHMZ", "Source: DHMZ") + "   ·   meteo.hr")
         save = button(t("Spremi widget", "Save widget")).apply {
@@ -204,7 +233,10 @@ class WidgetSetup : Activity() {
                     .putBoolean("$id.en", language.tag == 1)
                     .putInt("$id.units", if (radar) 0 else units.tag as Int)
                     .putInt("$id.transparent", transparency.progress)
-                    .apply()
+                    .also { editor ->
+                        if (kind.days) editor.putInt("$id.days", if (forecastLength.tag == 0) 4 else DEFAULT_DAYS)
+                        if (kind.weather) editor.putBoolean("$id.animated", animated.isChecked)
+                    }.apply()
                 schedule(this@WidgetSetup)
                 setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
                 finish()
@@ -296,6 +328,8 @@ class WidgetSetup : Activity() {
         out.putInt("theme", theme.tag as Int)
         out.putInt("language", language.tag as Int)
         if (::units.isInitialized) out.putInt("units", units.tag as Int)
+        if (::forecastLength.isInitialized) out.putInt("days", if (forecastLength.tag == 0) 4 else DEFAULT_DAYS)
+        if (::animated.isInitialized) out.putBoolean("animated", animated.isChecked)
         out.putInt("alpha", transparency.progress)
     }
 }

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
+import android.util.Log
 import android.widget.RemoteViews
 import hr.rasodigital.meteoradar.MainActivity
 import hr.rasodigital.meteoradar.R
@@ -44,10 +45,26 @@ internal class WidgetRenderer(
         return format(pattern).format(date)
     }
 
+    private val animationsAllowed by lazy { context.canAnimateWidget() }
+
     fun render(id: Int, kind: Kind) {
-        val views = RemoteViews(context.packageName, kind.layout)
-        val clockForecast = kind == Kind.FORECAST_CLOCK
         val station = prefs.getString("$id.station", DEFAULT_STATION) ?: DEFAULT_STATION
+        val dayCount = if (kind.days) widgetDays(prefs.getInt("$id.days", DEFAULT_DAYS)) else 1
+        val available = data[Feed.CURRENT]?.stations?.containsKey(station) == true ||
+            (kind.days && (data[Feed.TODAY] != null || model != null))
+        val moving = kind.weather && available && prefs.getBoolean("$id.animated", true) && animationsAllowed
+        try {
+            update(id, kind, station, dayCount, moving)
+        } catch (failure: RuntimeException) {
+            if (!moving) throw failure
+            Log.w("MeteoRadar", "Falling back to static icons for $kind", failure)
+            update(id, kind, station, dayCount, false)
+        }
+    }
+
+    private fun update(id: Int, kind: Kind, station: String, dayCount: Int, moving: Boolean) {
+        val views = RemoteViews(context.packageName, kind.layoutFor(dayCount, moving))
+        val clockForecast = kind == Kind.FORECAST_CLOCK
         val en = prefs.getBoolean("$id.en", false)
         val units = prefs.getInt("$id.units", 0)
         val dark = when (prefs.getInt("$id.theme", if (clockForecast) 2 else 0)) {
@@ -106,8 +123,7 @@ internal class WidgetRenderer(
             val (fallback, translated) = condition(reading?.condition.orEmpty(), measured)
             val icon = reading?.symbol?.let { symbolIcon(it) } ?: fallback
             val condition = if (en) translated else reading?.condition.orEmpty()
-            views.setImageViewResource(R.id.mr_icon, icon)
-            views.setContentDescription(R.id.mr_icon, condition.ifEmpty { symbolDescription(reading?.symbol, en) ?: missing })
+            currentIcon.bind(views, icon, condition.ifEmpty { symbolDescription(reading?.symbol, en) ?: missing }, moving)
             if (kind != Kind.SMALL && !clockForecast) text(R.id.mr_condition, condition.ifEmpty { "–" })
             if (kind.days && !clockForecast) {
                 val wind = reading?.wind?.let {
@@ -128,14 +144,12 @@ internal class WidgetRenderer(
                     R.id.mr_day4, R.id.mr_day5, R.id.mr_day6)
                 val ranges = intArrayOf(R.id.mr_range0, R.id.mr_range1, R.id.mr_range2, R.id.mr_range3,
                     R.id.mr_range4, R.id.mr_range5, R.id.mr_range6)
-                val icons = intArrayOf(R.id.mr_symbol0, R.id.mr_symbol1, R.id.mr_symbol2, R.id.mr_symbol3,
-                    R.id.mr_symbol4, R.id.mr_symbol5, R.id.mr_symbol6)
                 val locale = if (en) Locale.ENGLISH else Locale.forLanguageTag("hr")
-                val weekday = format("EEE", locale)
+                val weekday = format(if (dayCount == 4) "EEEE" else "EEE", locale)
                 val today = dayKey.format(Date(now))
                 val savedWeek = context.cache().getBoolean("WEEK.failed", false)
                 val modelOld = model == null || now - model.published !in -5 * MINUTE..720 * MINUTE
-                for (n in 0 until if (kind.days) 7 else 1) {
+                for (n in 0 until dayCount) {
                     val day = localDate(n, now)
                     val date = dayKey.format(day)
                     // Match by date, including an outlook issued before midnight.
@@ -162,15 +176,14 @@ internal class WidgetRenderer(
                     if (kind.days) {
                         val dayLabel = when (n) {
                             0 -> t("Danas", "Today")
-                            1 -> t("Sutra", "Tmrw")
+                            1 -> t("Sutra", if (dayCount == 4) "Tomorrow" else "Tmrw")
                             else -> weekday.format(day).trimEnd('.').replaceFirstChar { it.titlecase(locale) }
                         }
                         text(days[n], dayLabel + if (useModel) "*" else "", if (outdated) warning else main)
                         val symbol = range?.symbol
-                        views.setImageViewResource(icons[n], symbolIcon(symbol))
-                        views.setContentDescription(icons[n], symbolDescription(symbol, en) ?: missing)
+                        forecastIcons[n].bind(views, symbolIcon(symbol), symbolDescription(symbol, en) ?: missing, moving)
                     }
-                    val sep = if (kind == Kind.SMALL || kind == Kind.OVERVIEW) " / " else "/"
+                    val sep = if (dayCount == 4 || kind == Kind.SMALL || kind == Kind.OVERVIEW) " / " else "/"
                     val rangeText = range?.let { "${temp(it.low)}$sep${temp(it.high)}" } ?: "–"
                     text(ranges[n], rangeText, if (outdated) warning else main)
                     views.setContentDescription(ranges[n], if (range == null) missing else "$area · $rangeText")

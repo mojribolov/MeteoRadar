@@ -19,7 +19,19 @@ const label = (key, size, max, min = 10, gravity = 'center_vertical', font = 'sa
   android:maxLines="1" android:includeFontPadding="false" android:ellipsize="end" />`;
 const image = (key, size, attrs = '') =>
   `<ImageView ${id(key)} ${size} android:scaleType="fitCenter" ${attrs}/>`;
-const icon = width => image('icon', dims(width + 'dp', full), 'android:padding="2dp"');
+// The host animates four vector resources locally and suspends the flipper
+// when hidden. The alternate static layout has no ticking views at all.
+function weatherIcon(key, size, padding, moving) {
+  const inset = 'android:padding="' + padding + 'dp"';
+  if (!moving) return image(key, size, inset);
+  const frames = Array.from({ length: 4 }, (_, n) =>
+    image(key + (n ? '_f' + n : ''), fill, inset + ' android:importantForAccessibility="no"')
+  ).join('');
+  return `<ViewFlipper ${id(key + '_motion')} ${size} android:autoStart="true"
+    android:flipInterval="${key === 'icon' ? 1000 : 1350}" android:animateFirstView="false"
+    android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out"
+    android:importantForAccessibility="yes">${frames}</ViewFlipper>`;
+}
 const gear = image('setup', dims('28dp', full), 'android:src="@drawable/mr_settings" android:padding="5dp"');
 const clock = (key, format, size) => `<TextClock ${id(key)} ${row}
   android:format12Hour="${format}" android:format24Hour="${format}" android:textColor="#FFFFFF" android:textSize="${size}sp"
@@ -29,20 +41,6 @@ const title = (size = dims(full, '25dp')) => horizontal(size, label('station', c
 const temp = label('temp', column, 40, 15);
 const radar = image('map', row, 'android:padding="2dp"');
 const divider = size => `<ImageView ${size} android:background="#5598B7CA" android:importantForAccessibility="no"/>`;
-const forecast = (clock = false) => horizontal(band(clock ? 40 : 51), Array.from({ length: 7 }, (_, i) =>
-  vertical(column,
-    label('day' + i, band(24), clock ? 14 : 12, 8, 'center') +
-    image('symbol' + i, band(48), 'android:padding="1dp"') +
-    label('range' + i, band(28) + ' android:paddingLeft="2dp" android:paddingRight="2dp"', 13, 8, 'center', 'sans-serif')
-  )).join(divider(dims('1dp', full))));
-const sideForecast = vertical(column, Array.from({ length: 7 }, (_, i) =>
-  horizontal(row, label('day' + i, column, 12, 8) +
-    image('symbol' + i, dims('22dp', full), 'android:padding="1dp"') +
-    label('range' + i, dims('0dp', full) + ' android:layout_weight="1.55"', 14, 8, 'center'))).join(''));
-const details = size => horizontal(size,
-  icon(44) + label('temp', dims('0dp', full) + ' android:layout_weight="0.8"', 35, 17) +
-  vertical(dims('0dp', full) + ' android:layout_weight="1.45"',
-    label('condition', row, 15) + label('wind', row, 13, 9)));
 const thin = (key, size, max, min, gravity = 'center') =>
   label(key, size, max, min, gravity, 'sans-serif-light');
 const live = (key, format, size, min, max, gravity) =>
@@ -50,28 +48,52 @@ const live = (key, format, size, min, max, gravity) =>
     android:gravity="${gravity}" android:includeFontPadding="false" android:fontFamily="sans-serif-light"
     android:maxLines="1" android:textColor="#FFFFFF" android:textSize="${min}sp" android:autoSizeTextType="uniform"
     android:autoSizeMinTextSize="${min}sp" android:autoSizeMaxTextSize="${max}sp" android:autoSizeStepGranularity="1sp"/>`;
-const bodies = {
-  Small: title(band(26)) + horizontal(band(47), temp + icon(43)) +
-    label('range0', band(27), 19, 10, 'center'),
-  Clock: horizontal(fill, vertical(dims('65dp', full), clock('clock', 'HH:mm', 20) + clock('date', 'dd.MM.', 12)) +
-    icon(34) + label('temp', dims('0dp', full) + ' android:layout_weight="0.63"', 29, 15) +
-    vertical(dims('0dp', full) + ' android:layout_weight="1.35"', label('station', row, 14, 8) +
-      label('condition', row, 12, 9)) + gear),
-  ForecastClock:
-    horizontal(band(12), live('date', 'EEEE, d. M.', column, 10, 16, 'start|center_vertical') +
-      label('brand', dims('72dp', full), 12, 9, 'end|center_vertical') + gear) +
-    live('clock', 'HH:mm', band(30), 34, 96, 'center') +
-    horizontal(band(18), thin('station', dims('0dp', full) + ' android:layout_weight="2.25"', 23, 10, 'start|center_vertical') +
-      thin('temp', column, 36, 16, 'end|center_vertical') + icon(40)) +
-    divider(dims(full, '1dp')) + forecast(true),
-  Details: title(band(20)) + details(band(29)) + divider(dims(full, '1dp')) + forecast(),
-  Overview: title() + details(dims(full, '46dp')) + divider(dims(full, '1dp')) +
-    horizontal(row, sideForecast + vertical(column, label('radar_stamp', dims(full, '16dp'), 11, 8, 'center') + radar)) +
-    label('alerts', dims(full, '22dp'), 13, 9),
-  Radar: horizontal(dims(full, '33dp'), label('station', column, 15, 9) +
-    label('radar_stamp', dims('78dp', full), 13, 8, 'center') +
-    image('refresh', dims('34dp', full), 'android:src="@drawable/mr_refresh" android:padding="6dp"') + gear) + radar,
-};
+const dailyWidgets = new Set(['ForecastClock', 'Details', 'Overview']);
+function layouts(dayCount, moving) {
+  const four = dayCount === 4;
+  const icon = width => weatherIcon('icon', dims(width + 'dp', full), 2, moving);
+  const symbol = (i, size) => weatherIcon('symbol' + i, size, 1, moving);
+  const forecast = (clock = false) => horizontal(band(clock ? 40 : 51),
+    Array.from({ length: dayCount }, (_, i) => {
+      const day = label('day' + i, band(24), four ? 15 : clock ? 14 : 12, 8, 'center');
+      const range = label('range' + i, band(four ? 26 : 28) +
+        ' android:paddingLeft="2dp" android:paddingRight="2dp"', four ? 18 : 13, 8, 'center', 'sans-serif');
+      const art = symbol(i, band(four ? 50 : 48));
+      // Keep the four-day clock's original day / temperature / icon order.
+      return vertical(column, day + (four && clock ? range + art : art + range));
+    }).join(divider(dims('1dp', full))));
+  const sideForecast = vertical(column, Array.from({ length: dayCount }, (_, i) =>
+    horizontal(row, label('day' + i, column, four ? 14 : 12, 8) +
+      symbol(i, dims(four ? '32dp' : '22dp', full)) +
+      label('range' + i, dims('0dp', full) + ' android:layout_weight="' + (four ? '1.12' : '1.55') + '"',
+        four ? 15 : 14, 8, 'center'))).join(''));
+  const details = size => horizontal(size,
+    icon(44) + label('temp', dims('0dp', full) + ' android:layout_weight="0.8"', 35, 17) +
+    vertical(dims('0dp', full) + ' android:layout_weight="1.45"',
+      label('condition', row, 15) + label('wind', row, 13, 9)));
+  return {
+    Small: title(band(26)) + horizontal(band(47), temp + icon(43)) +
+      label('range0', band(27), 19, 10, 'center'),
+    Clock: horizontal(fill, vertical(dims('65dp', full), clock('clock', 'HH:mm', 20) + clock('date', 'dd.MM.', 12)) +
+      icon(34) + label('temp', dims('0dp', full) + ' android:layout_weight="0.63"', 29, 15) +
+      vertical(dims('0dp', full) + ' android:layout_weight="1.35"', label('station', row, 14, 8) +
+        label('condition', row, 12, 9)) + gear),
+    ForecastClock:
+      horizontal(band(12), live('date', 'EEEE, d. M.', column, 10, 16, 'start|center_vertical') +
+        label('brand', dims('72dp', full), 12, 9, 'end|center_vertical') + gear) +
+      live('clock', 'HH:mm', band(30), 34, 96, 'center') +
+      horizontal(band(18), thin('station', dims('0dp', full) + ' android:layout_weight="2.25"', 23, 10, 'start|center_vertical') +
+        thin('temp', column, 36, 16, 'end|center_vertical') + icon(40)) +
+      divider(dims(full, '1dp')) + forecast(true),
+    Details: title(band(20)) + details(band(29)) + divider(dims(full, '1dp')) + forecast(),
+    Overview: title() + details(dims(full, '46dp')) + divider(dims(full, '1dp')) +
+      horizontal(row, sideForecast + vertical(column, label('radar_stamp', dims(full, '16dp'), 11, 8, 'center') + radar)) +
+      label('alerts', dims(full, '22dp'), 13, 9),
+    Radar: horizontal(dims(full, '33dp'), label('station', column, 15, 9) +
+      label('radar_stamp', dims('78dp', full), 13, 8, 'center') +
+      image('refresh', dims('34dp', full), 'android:src="@drawable/mr_refresh" android:padding="6dp"') + gear) + radar,
+  };
+}
 // A launcher may inflate initialLayout instead of previewLayout. It should show
 // the correct structure immediately, but it must never display example weather.
 const copy = {
@@ -99,11 +121,13 @@ const sample = {
   range4: '8°/15°', range5: '6°/14°', range6: '6°/12°',
 };
 const art = { icon: 'partly', symbol0: 'partly', symbol1: 'rain', symbol2: 'cloud', symbol3: 'sun', symbol4: 'mostly_clear', symbol5: 'showers', symbol6: 'cloud', map: 'preview_scope' };
-function layout(type, preview = false) {
+function layout(type, preview = false, dayCount = 7, moving = false) {
+  const bodies = layouts(dayCount, moving);
   const text = preview ? { ...sample } : { ...initial };
   if (type === 'Radar') text.station = preview ? str('sample_radar') : 'Radar HR';
   const content = bodies[type].replace(/android:id="@\+id\/mr_(\w+)"/g, (attr, key) => {
     if (text[key]) return attr + ` android:text="${text[key]}"`;
+    if (/_f[1-3]$/.test(key)) return attr + ' android:src="@drawable/mr_none"';
     if (art[key]) {
       const drawable = preview ? art[key] : key === 'map' ? 'no_radar' : 'none';
       return attr + ` android:src="@drawable/mr_${drawable}"`;
@@ -123,10 +147,15 @@ async function generate(res, widgets, setup) {
     await fs.mkdir(path.dirname(path.join(res, file)), { recursive: true });
     await fs.writeFile(path.join(res, file), value + '\n');
   }
+  await require('./iconFrames').generateIconFrames(res);
   await save('drawable/mr_preview_scope.xml', previewRadar());
   for (const [type, , , w, h] of widgets) {
     const name = 'mr_' + type.toLowerCase();
-    await save('layout/' + name + '.xml', layout(type));
+    for (const days of dailyWidgets.has(type) ? [7, 4] : [7]) {
+      const base = 'layout/' + name + (days === 4 ? '_4' : '');
+      await save(base + '.xml', layout(type, false, days));
+      if (type !== 'Radar') await save(base + '_motion.xml', layout(type, false, days, true));
+    }
     await save('layout/' + name + '_preview.xml', layout(type, true));
     await save('drawable/' + name + '_preview.xml', previewImage(type));
     await save('xml/' + name + '.xml', `<appwidget-provider ${ns}

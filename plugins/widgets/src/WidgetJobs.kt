@@ -10,6 +10,7 @@ import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Bundle
+import android.os.Build
 import android.util.AtomicFile
 import android.util.Log
 import android.widget.Toast
@@ -95,6 +96,27 @@ open class WidgetSource : AppWidgetProvider() {
         editor.apply()
     }
 
+    override fun onRestored(c: Context, oldIds: IntArray, newIds: IntArray) {
+        val prefs = c.prefs()
+        val editor = prefs.edit()
+        for ((key, value) in restoredWidgetChanges(prefs.all, oldIds, newIds)) {
+            when (value) {
+                null -> editor.remove(key)
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is String -> editor.putString(key, value)
+            }
+        }
+        editor.apply()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val manager = AppWidgetManager.getInstance(c)
+            for (id in newIds) manager.updateAppWidgetOptions(id, Bundle().apply {
+                putBoolean(AppWidgetManager.OPTION_APPWIDGET_RESTORE_COMPLETED, true)
+            })
+        }
+        // AppWidgetProvider dispatches onUpdate immediately after onRestored.
+    }
+
     override fun onReceive(c: Context, intent: Intent) {
         if (intent.action != REFRESH) {
             super.onReceive(c, intent)
@@ -134,7 +156,7 @@ private fun download(feed: Feed): Download {
         conn.connectTimeout = 6500
         conn.readTimeout = 8000
         conn.useCaches = false
-        conn.setRequestProperty("User-Agent", "MeteoRadar/0.4 (Android widget)")
+        conn.setRequestProperty("User-Agent", "MeteoRadar/0.5.0 (Android widget)")
         require(conn.responseCode == 200)
         val max = if (feed == Feed.RADAR) 2_000_000 else 512_000
         val bytes = ByteArrayOutputStream()
@@ -243,6 +265,7 @@ class WidgetJob(c: Context, params: WorkerParameters) : Worker(c, params) {
         val manual = inputData.getBoolean("manual", false)
         val records = mutableMapOf<Feed, Data>()
         val failed = mutableSetOf<Feed>()
+        // A four-day copy can also need the local model if the outlook is stale.
         val daily = widgets.filterValues { it.days }
         var model = if (daily.isEmpty()) null else readWeek(cache.getString("WEEK.summary", null), now)
         var frame = if (Feed.RADAR in feeds) readRadar(radarFile) else null

@@ -1,5 +1,12 @@
 # Povijest izmjena
 
+## 0.5.0, testna verzija od 24. prosinca 2026.
+
+- Widgeti Sat i prognoza, Prognoza i Pregled imaju neovisan izbor četiri ili sedam dana. Vraćen je prikaz četiriju većih ikona ispod temperatura na widgetu sa satom. Svaka kopija pamti svoju postaju, broj dana i postavku animacije.
+- Za 28 vremenskih simbola dodana su četiri kadra. Pokretač ih prikazuje lokalno, uz mogućnost statičnog prikaza.
+- Karta prikazuje reljef, postaje DHMZ-a, animirane ikone i temperature, smjer vjetra, europski radar do 24 sata unatrag te odvojen prikaz satelita. U slojevima se može vratiti prikaz ulica.
+- Vremenska traka razlikuje radarska mjerenja svakih 15 ili 30 minuta od satne prognoze DWD ICON-EU do 72 sata unaprijed. Dostupnost ovisi o izdanju i izvoru. Dodana je provjera boja službene legende, datuma i kartografskih podataka.
+
 ## 0.4.0, testna verzija od 24. prosinca 2026.
 
 - Prognoza po danima i grafikon obuhvaćaju sedam datuma. Dodirom dana sa zvjezdicom prikazuju se termini DHMZ-ova modela koji određuju raspon temperatura. Kad podataka nema, dan ostaje na svojem mjestu.

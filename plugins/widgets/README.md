@@ -10,10 +10,16 @@ Dodirni zupčanik za promjenu postaje, jezika, teme, mjernih jedinica i prozirno
 | --- | --- |
 | Vrijeme 2×2 | Temperaturu na postaji, ikonu i današnji prognozirani minimum i maksimum za naznačeno područje |
 | Sat i vrijeme 4×1 | Sat i datum uređaja, postaju, temperaturu, ikonu i opis vremena |
-| Sat i prognoza 4×3 | Velik sat, datum, naziv postaje, temperaturu i ikonu te sedam dana s prognoziranim rasponima i simbolima vremena |
-| Prognoza 4×2 | Mjerenje, ikonu, vlagu, brzinu vjetra i raspon temperature za sedam dana |
-| Pregled 4×4 | Mjerenje, sedam dana, upozorenja za Hrvatsku i posljednju dostupnu sliku radara |
+| Sat i prognoza 4×3 | Velik sat, datum, naziv postaje, temperaturu i ikonu te 4 ili 7 dana s prognoziranim rasponima i simbolima vremena |
+| Prognoza 4×2 | Mjerenje, ikonu, vlagu, brzinu vjetra i raspon temperature za 4 ili 7 dana |
+| Pregled 4×4 | Mjerenje, 4 ili 7 dana, upozorenja za Hrvatsku i posljednju dostupnu sliku radara |
 | Radar 4×3 | Nacionalni radar, vrijeme ažuriranja i gumb za ručno osvježavanje |
+
+U postavkama pod **Trajanje prognoze** odaberi **4 dana** ili **7 dana** i pritisni **Spremi widget**. Postojeće kopije bez te postavke prikazuju sedam dana. Za oba prikaza istodobno dodaj isti widget još jednom. Četverodnevni sat ima veće ikone i pune nazive dana.
+
+**Animirane ikone** uključene su pri prvom dodavanju. Svaka ikona vremena ima četiri lokalna vektorska kadra. Androidov [ViewFlipper](https://developer.android.com/reference/android/widget/ViewFlipper) mijenja ih unutar [RemoteViews](https://developer.android.com/reference/android/widget/RemoteViews). Trenutačni uvjeti mijenjaju kadar svake sekunde, a prognoza svakih 1,35 sekundi. Za tu izmjenu aplikacija ne traži podatke, alarme ni uslugu u pozadini. Prikaz pri odabiru widgeta ostaje statičan.
+
+Ako je pri osvježavanju uključena štednja baterije ili je trajanje animacija na uređaju postavljeno na nulu, koristi se statični prikaz. Ista se postavka može odabrati ručno za svaku kopiju. Pokretač može zaustaviti prijelaze. Provjera rada u testnom pokretaču ne potvrđuje ponašanje svih verzija HyperOS-a.
 
 Dodir na mjerenje otvara tu postaju u aplikaciji. Dodir na radarsku sliku otvara animaciju. Na widgetu Radar dodir naziva postaje vodi do mjerenja. Odabrana postaja ne mijenja područje nacionalne snimke. Stvarne dimenzije i mogućnosti promjene veličine ovise o pokretaču i mreži početnog zaslona.
 

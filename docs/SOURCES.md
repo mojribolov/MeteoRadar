@@ -12,7 +12,15 @@ GIF nije posebno naveden u katalogu XML-a. [Opći uvjeti DHMZ-a](https://meteo.h
 
 ## Interaktivna karta
 
-Izvor oborina je EUMETNET OPERA pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). MeteoRadar obavlja reprojekciju na [podlogu OpenStreetMap](https://www.openstreetmap.org/copyright) i bojenje prema mm/h. [Tehnički opis i provjera GeoTIFF-a](OPERA.md) navode izvore, pravila, preračunavanje, pragove i promet. Karta i izvorni GIF prikazuju mjerenja različitih rokova i razlučivosti. Widgeti i statični prikaz na početnom zaslonu ostaju na DHMZ-u.
+| Sloj | Izvor i značenje |
+| --- | --- |
+| Reljef | [NASA Worldview / GIBS](https://www.earthdata.nasa.gov/data/tools/worldview), statična podloga Blue Marble Shaded Relief Bathymetry. Granice Reference Features i ulice temelje se na [OpenStreetMapu](https://www.openstreetmap.org/copyright). Podloga ne prikazuje trenutačnu naoblaku. |
+| Mjerenje | EUMETNET OPERA pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). MeteoRadar mijenja projekciju, izrezuje vidljivo područje i boji slike prema mm/h. Do 24 sata dostupne povijesti. |
+| Prognoza oborina | [Deutscher Wetterdienst](https://www.dwd.de/copyright), ICON-EU TOTPREC01H pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Količina u mm tijekom sata koji završava odabranim terminom. Prikaz grupira izvorne razrede i mijenja boje. |
+| Satelit | [EUMETSAT](https://www.eumetsat.int/) preko DWD-a. Točno određeni otvoreni trosatni proizvod Meteosat RGB/IR iz kataloga WMS. Aplikacija traži izrez za odabrani termin i mijenja prozirnost. |
+| Vrijeme u gradovima | DHMZ, izvorno vrijeme hrvatske postaje prikazano je zasebno. Za prognozu se vežu samo termini meteograma koji se podudaraju s odabranim satom. Lokacija na karti je postaja koja predstavlja odgovarajuće mjesto. Za buduće sate vjetar ima smjer bez brzine. |
+
+Pojedini slojevi imaju različite vremenske oznake i pokrivenost. Na karti se za prethodne sate ne ponavljaju današnja mjerenja. [Tehnički opis i provjere](OPERA.md) navode izvore, pravila, preračunavanje, pragove i promet. Widgeti i statični prikaz na početnom zaslonu ostaju na DHMZ-u.
 
 ## Mjerenja
 

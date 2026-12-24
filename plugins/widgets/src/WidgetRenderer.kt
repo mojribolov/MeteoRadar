@@ -212,7 +212,6 @@ internal class WidgetRenderer(
             views.setContentDescription(R.id.mr_map, t("Animirani radar", "Animated radar"))
             if (radar != null) views.setImageViewBitmap(R.id.mr_map, radar.bitmap)
             else views.setImageViewResource(R.id.mr_map, R.drawable.mr_no_radar)
-            val prefix = if (kind == Kind.RADAR) source else "Radar"
             val updated = radar?.let { if (it.modified > 0) it.modified else it.fetched } ?: 0L
             val note = when {
                 radar == null -> missing
@@ -223,7 +222,15 @@ internal class WidgetRenderer(
                 else -> t("Preuzeto", "Fetched")
             }
             val stamp = if (radar != null) timestamp(updated) else ""
-            text(R.id.mr_radar_stamp, "$prefix · $note $stamp", if (note in listOf(missing, stale, offline, saved)) warning else muted)
+            val attention = note in listOf(missing, stale, offline, saved)
+            // Keep the frame update time next to the radar controls, without a footer.
+            val caption = when {
+                attention || radar?.modified == 0L -> "$note $stamp".trim()
+                kind == Kind.OVERVIEW -> "Radar · $stamp"
+                else -> stamp
+            }
+            text(R.id.mr_radar_stamp, caption, if (attention) warning else muted)
+            views.setContentDescription(R.id.mr_radar_stamp, "Radar · $source · $note $stamp")
             if (kind == Kind.RADAR) {
                 views.setOnClickPendingIntent(R.id.mr_station, weatherIntent)
                 val refresh = Intent(context, RadarProvider::class.java).apply {

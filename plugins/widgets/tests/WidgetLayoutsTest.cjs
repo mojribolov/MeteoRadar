@@ -27,6 +27,10 @@ for (const kind of kinds) {
   assert.match(actual, /@string\/mr_loading/);
   assert.match(preview, /@string\/mr_sample_(station|radar)/);
   assert.doesNotMatch(actual, /@\+id\/mr_(stamp|region)"/);
+  if (kind === 'radar' || kind === 'overview') {
+    assert.ok(actual.indexOf('id/mr_radar_stamp"') < actual.indexOf('id/mr_map"'));
+    assert.match(actual, /@\+id\/mr_radar_stamp/);
+  }
   if (kind !== 'radar') {
     assert.match(preview, /@drawable\/mr_partly/);
     assert.match(actual, /@\+id\/mr_icon/);

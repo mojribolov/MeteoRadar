@@ -33,7 +33,7 @@ const forecast = (clock = false) => horizontal(band(clock ? 40 : 51), Array.from
   vertical(column,
     label('day' + i, band(24), clock ? 14 : 12, 8, 'center') +
     image('symbol' + i, band(48), 'android:padding="1dp"') +
-    label('range' + i, band(28), clock ? 15 : 13, 8, 'center', 'sans-serif')
+    label('range' + i, band(28) + ' android:paddingLeft="2dp" android:paddingRight="2dp"', 13, 8, 'center', 'sans-serif')
   )).join(divider(dims('1dp', full))));
 const sideForecast = vertical(column, Array.from({ length: 7 }, (_, i) =>
   horizontal(row, label('day' + i, column, 12, 8) +
@@ -66,10 +66,11 @@ const bodies = {
     divider(dims(full, '1dp')) + forecast(true),
   Details: title(band(20)) + details(band(29)) + divider(dims(full, '1dp')) + forecast(),
   Overview: title() + details(dims(full, '46dp')) + divider(dims(full, '1dp')) +
-    horizontal(row, sideForecast + vertical(column, radar + label('radar_stamp', dims(full, '16dp'), 11, 8, 'center'))) +
+    horizontal(row, sideForecast + vertical(column, label('radar_stamp', dims(full, '16dp'), 11, 8, 'center') + radar)) +
     label('alerts', dims(full, '22dp'), 13, 9),
-  Radar: title() + radar + horizontal(dims(full, '34dp'), label('radar_stamp', column, 13, 9) +
-    image('refresh', dims('42dp', full), 'android:src="@drawable/mr_refresh" android:padding="5dp"')),
+  Radar: horizontal(dims(full, '33dp'), label('station', column, 15, 9) +
+    label('radar_stamp', dims('78dp', full), 13, 8, 'center') +
+    image('refresh', dims('34dp', full), 'android:src="@drawable/mr_refresh" android:padding="6dp"') + gear) + radar,
 };
 // A launcher may inflate initialLayout instead of previewLayout. It should show
 // the correct structure immediately, but it must never display example weather.

@@ -300,7 +300,8 @@ class WidgetJob(c: Context, params: WorkerParameters) : Worker(c, params) {
         if (daily.isNotEmpty() && !isStopped && now - lastAttempt !in 0L until 180 * MINUTE) {
             cache.edit().putLong("WEEK.attempted", now).apply()
             try {
-                val stations = c.regions().keys + daily.keys.mapNotNull { c.prefs().getString("$it.station", null) }
+                val stations = c.regions().keys + records[Feed.CURRENT]?.stations.orEmpty().keys +
+                    daily.keys.mapNotNull { c.prefs().getString("$it.station", null) }
                 val next = downloadWeek(stations)
                 require(next.forecast.isNotEmpty() && next.published >= (model?.published ?: 0L))
                 cache.edit().putString("WEEK.summary", next.weekSummary())

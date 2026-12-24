@@ -70,8 +70,8 @@ function previewImage(type) {
     art += text('06:06', 15, 13, 18, white, 0.7) + text('24.12.', 32, 40, 10, muted);
     art += text('12°', 122, 18, 26, gold) + text('PULA', 214, 36, 12) + icon('partly', 267, 29, 29);
   } else if (type === 'Radar') {
-    art += text('RADAR', 18, 14, 11) + group(83, 35, 1.46, scope);
-    art += icon('refresh', 270, 183, 26) + text('06:06', 18, 192, 11, muted);
+    art += text('RADAR', 18, 14, 11) + group(70, 39, 1.72, scope);
+    art += icon('refresh', 177, 9, 20) + text('06:06', 120, 14, 11, muted);
   } else if (type === 'Small') {
     art += text('PULA', 14, 14, 8) + text('12°', 15, 47, 29, gold) + icon('partly', 93, 35, 45);
     art += text('DANAS', 16, 96, 9, muted) + text(ranges[0], 16, 114, 15);

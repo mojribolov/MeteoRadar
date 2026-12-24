@@ -2,31 +2,37 @@ import React, { createContext, useContext } from 'react';
 import { Pressable, Text, View, StyleSheet, TextProps, ViewStyle } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { initial } from '../preferences';
+export const marine = '#0d6385';
+export const gold = '#ffcb35';
 export const dark = {
-  bg: '#14131d',
-  card: '#21202d',
-  raised: '#2d2b3c',
-  line: '#353344',
-  ink: '#f7f5ff',
-  muted: '#b2aec4',
-  accent: '#ffcf76',
-  purple: '#c4b5fb',
-  blue: '#93d1ef',
-  warn: '#382e26',
-  red: '#ff9e99',
+  bg: '#091925',
+  card: '#10293a',
+  raised: '#19425b',
+  line: '#244353',
+  ink: '#f5fbff',
+  muted: '#b3c9d6',
+  accent: '#ffd272',
+  primary: '#79d4fa',
+  blue: '#80ccff',
+  warn: '#3b3024',
+  red: '#ff9c91',
+  high: '#ff9984',
+  low: '#72c5ff',
 };
 export const light = {
-  bg: '#f3f2f7',
+  bg: '#edf4f7',
   card: '#ffffff',
-  raised: '#efedf6',
-  line: '#e8e5ee',
-  ink: '#222034',
-  muted: '#6b687c',
-  accent: '#995207',
-  purple: '#6b51ad',
-  blue: '#296a91',
-  warn: '#fff1d9',
-  red: '#a82829',
+  raised: '#e3f2f8',
+  line: '#d9e6ed',
+  ink: '#102f45',
+  muted: '#516a7c',
+  accent: '#905408',
+  primary: '#09648c',
+  blue: '#08689d',
+  warn: '#fff5db',
+  red: '#a72831',
+  high: '#be4330',
+  low: '#1473b0',
 };
 export const Theme = createContext({ p: initial, c: dark, hr: true, fonts: false, wide: false });
 export function useUI() {
@@ -66,7 +72,7 @@ export function Heading({
   const { c } = useUI();
   return (
     <View style={styles.row}>
-      <Icon size={20} color={c.purple} strokeWidth={2} />
+      <Icon size={20} color={c.primary} strokeWidth={2} />
       <T size={17} bold style={{ flex: 1 }}>
         {children}
       </T>
@@ -109,10 +115,60 @@ export function Action({
 export const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  card: { padding: 18, borderRadius: 24, gap: 14 },
+  card: { padding: 16, borderRadius: 10, gap: 14 },
   action: { height: 44, width: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  stack: { gap: 14 },
+  stack: { gap: 12 },
   flex: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
   tap: { minHeight: 46, justifyContent: 'center' },
 });
+
+export function Panel({
+  Icon,
+  title,
+  side,
+  children,
+}: {
+  Icon: LucideIcon;
+  title: string;
+  side?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const { c } = useUI();
+  return (
+    <View
+      style={{
+        backgroundColor: c.card,
+        borderRadius: 9,
+        shadowColor: '#092a3b',
+        shadowOffset: { width: 0, height: 2 },
+        shadowRadius: 4,
+        shadowOpacity: 0.11,
+        elevation: 2,
+      }}
+    >
+      <View style={{ overflow: 'hidden', borderRadius: 9 }}>
+        <View
+          style={[
+            styles.row,
+            {
+              minHeight: 44,
+              backgroundColor: marine,
+              paddingLeft: 14,
+              paddingRight: side ? 6 : 14,
+              borderBottomWidth: 1.5,
+              borderBottomColor: gold,
+            },
+          ]}
+        >
+          <Icon size={21} color="#fff" strokeWidth={1.7} />
+          <T color="#fff" size={17} style={{ flex: 1, paddingVertical: 8, letterSpacing: -0.35 }}>
+            {title}
+          </T>
+          {side}
+        </View>
+        {children}
+      </View>
+    </View>
+  );
+}

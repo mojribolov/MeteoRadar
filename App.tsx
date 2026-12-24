@@ -18,41 +18,26 @@ import * as Location from 'expo-location';
 import * as NavigationBar from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import {
-  CloudSun,
-  MapPin,
-  Radar,
-  RefreshCw,
-  Settings2,
-  Star,
-  WifiOff,
-  TriangleAlert,
-} from 'lucide-react-native';
-import Svg, { Path, Circle } from 'react-native-svg';
+import { WifiOff, TriangleAlert } from 'lucide-react-native';
+import { Toolbar, tabs } from './src/ui/Toolbar';
 import { Weather, cachedWeather, loadWeather, nearestStation } from './src/data';
 import { deepLink, initial, getPrefs, stationKey, Preferences, Tab } from './src/preferences';
-import { Action, Card, T, Theme, dark, light, styles as s } from './src/ui/theme';
+import { Card, T, Theme, dark, light, styles as s } from './src/ui/theme';
 import { WeatherView } from './src/ui/WeatherView';
 import { RadarView } from './src/ui/RadarView';
 import { Locations, Settings } from './src/ui/Options';
 
 const PREFS = 'preferences-v1';
 const archive = (globalThis as typeof globalThis & { __MR_ARCHIVE__?: string }).__MR_ARCHIVE__;
-function Mark() {
-  return (
-    <Svg width={35} height={35} viewBox="19 23 91 79">
-      <Circle cx="69" cy="50" r="23" fill="#ffbf5b" />
-      <Path d="M22 64 Q41 48 65 69 Q41 65 22 83Z" fill="#bba9fa" />
-      <Path d="M36 89 Q68 66 106 60 Q96 92 64 96Z" fill="#9075dd" />
-    </Svg>
-  );
-}
 function Shell() {
   const [fonts] = useFonts({
     Book: require('@expo-google-fonts/manrope/400Regular/Manrope_400Regular.ttf'),
     Medium: require('@expo-google-fonts/manrope/600SemiBold/Manrope_600SemiBold.ttf'),
     Strong: require('@expo-google-fonts/manrope/800ExtraBold/Manrope_800ExtraBold.ttf'),
   });
+  const [collapsed, setCollapsed] = useState(false);
+  const [forceHours, requestHours] = useState(0);
+  const scroll = useRef<ScrollView>(null);
   const [p, setP] = useState(initial),
     [ready, readySet] = useState(false);
   const [data, setData] = useState<Weather>(),
@@ -97,6 +82,7 @@ function Shell() {
     [disableGPS, update],
   );
   const refresh = useCallback(async (force = false) => {
+    if (force) requestHours((i) => i + 1);
     setLoading(true);
     setError((e) => (e === 'network' ? undefined : e));
     try {
@@ -234,6 +220,10 @@ function Shell() {
     if (ready && p.gps && !lastGPS.current && data?.stations.some((v) => !v.eu)) void locate(false);
   }, [ready, p.gps, data, locate]);
 
+  useEffect(() => {
+    setCollapsed(false);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [tab, p.selected]);
   const message =
     error === 'gps'
       ? hr
@@ -256,68 +246,34 @@ function Shell() {
               ? 'Dio podataka nije osvježen. Provjeri izvore u postavkama.'
               : 'Some data could not be refreshed. See Settings.'
             : null;
-  const tabs = [
-    ['weather', hr ? 'Vrijeme' : 'Weather', CloudSun],
-    ['radar', 'Radar', Radar],
-    ['locations', hr ? 'Lokacije' : 'Locations', MapPin],
-    ['settings', hr ? 'Postavke' : 'Settings', Settings2],
-  ] as const;
-  const maxWidth = wide && tab === 'weather' ? 1060 : tab === 'radar' ? 756 : 620;
+  const home = tab === 'weather';
+  const flush = home && !!data && !!st && !wide;
+  const maxWidth = wide && home ? 1090 : tab === 'radar' ? 756 : flush ? 820 : 620;
   return (
     <Theme.Provider value={{ p, hr, c, fonts, wide }}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <StatusBar style={dim ? 'light' : 'dark'} hidden={p.immersive} />
-        <View
-          style={[
-            s.between,
-            {
-              paddingHorizontal: wide ? 26 : 18,
-              alignSelf: 'center',
-              maxWidth,
-              width: '100%',
-              paddingVertical: wide ? 16 : 9,
-            },
-          ]}
-        >
-          <View style={s.row}>
-            <Mark />
-            <T bold size={21} style={{ letterSpacing: -0.85 }}>
-              MeteoRadar
-            </T>
-          </View>
-          <View style={s.row}>
-            {tab === 'weather' && st && (
-              <Action
-                Icon={Star}
-                on={fav}
-                label={
-                  fav
-                    ? hr
-                      ? 'Ukloni iz omiljenih'
-                      : 'Remove favourite'
-                    : hr
-                      ? 'Dodaj u omiljene'
-                      : 'Add favourite'
-                }
-                onPress={() => star(p.selected)}
-              />
-            )}
-            {!archive &&
-              tab !== 'radar' &&
-              (loading ? (
-                <ActivityIndicator color={c.purple} style={{ width: 44, height: 44 }} />
-              ) : (
-                <Action
-                  Icon={RefreshCw}
-                  label={hr ? 'Osvježi' : 'Refresh'}
-                  onPress={() => void refresh(true)}
-                />
-              ))}
-          </View>
-        </View>
+      <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: c.card }}>
+        <StatusBar style="light" hidden={p.immersive} />
+        <Toolbar
+          tab={tab}
+          go={go}
+          st={st}
+          collapsed={collapsed}
+          loading={loading}
+          refresh={archive ? undefined : () => void refresh(true)}
+        />
         <ScrollView
+          ref={scroll}
+          scrollEventThrottle={64}
+          onScroll={
+            home
+              ? (e) => {
+                  const hidden = e.nativeEvent.contentOffset.y > 95;
+                  if (hidden !== collapsed) setCollapsed(hidden);
+                }
+              : undefined
+          }
           key={tab}
-          style={s.flex}
+          style={{ flex: 1, backgroundColor: c.bg }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           refreshControl={
@@ -325,7 +281,7 @@ function Shell() {
               <RefreshControl
                 refreshing={loading && !!st}
                 onRefresh={() => void refresh(true)}
-                tintColor={c.purple}
+                tintColor={c.primary}
               />
             ) : undefined
           }
@@ -337,20 +293,23 @@ function Shell() {
                 maxWidth,
                 width: '100%',
                 alignSelf: 'center',
-                paddingHorizontal: wide ? 26 : 16,
-                paddingTop: 6,
+                paddingHorizontal: wide ? 18 : flush ? 0 : 10,
+                paddingTop: flush ? 0 : 12,
+                gap: flush ? 0 : 12,
                 paddingBottom: 24,
               },
             ]}
           >
             {!!archive && (
-              <T size={12} color={c.accent} style={{ textAlign: 'center' }}>
+              <T size={12} color={c.accent} style={{ textAlign: 'center', paddingVertical: 5 }}>
                 {hr ? 'Arhivski prikaz · ' : 'Archived preview · '}
                 {archive}
               </T>
             )}
             {message && tab !== 'radar' && (
-              <View style={[s.row, { backgroundColor: c.warn, padding: 12, borderRadius: 15 }]}>
+              <View
+                style={[s.row, { backgroundColor: c.warn, padding: 12, borderRadius: flush ? 0 : 9 }]}
+              >
                 <TriangleAlert color={c.accent} size={19} />
                 <T size={13} color={c.accent} style={s.flex}>
                   {message}
@@ -359,15 +318,26 @@ function Shell() {
             )}
             {tab === 'weather' &&
               (st && data ? (
-                <WeatherView pending={loading} st={st} data={data} go={go} />
+                <WeatherView
+                  key={p.selected}
+                  pending={loading}
+                  st={st}
+                  data={data}
+                  go={go}
+                  force={forceHours}
+                  choose={choose}
+                  fav={fav}
+                  star={() => star(p.selected)}
+                  refresh={archive ? undefined : () => void refresh(true)}
+                />
               ) : loading ? (
                 <View style={[s.center, { gap: 14, minHeight: 320 }]}>
-                  <ActivityIndicator color={c.purple} size="large" />
+                  <ActivityIndicator color={c.primary} size="large" />
                   <T>{hr ? 'Dohvaćam mjerenja DHMZ-a…' : 'Loading DHMZ observations…'}</T>
                 </View>
               ) : (
                 <Card>
-                  <WifiOff color={c.purple} size={30} />
+                  <WifiOff color={c.primary} size={30} />
                   <T bold size={20}>
                     {hr ? 'Mjerenja nisu dostupna' : 'Readings unavailable'}
                   </T>
@@ -379,12 +349,12 @@ function Shell() {
                   </T>
                   <View style={s.between}>
                     <Pressable style={s.tap} onPress={() => void refresh(true)}>
-                      <T bold color={c.purple}>
+                      <T bold color={c.primary}>
                         {hr ? 'Pokušaj ponovno' : 'Try again'}
                       </T>
                     </Pressable>
                     <Pressable style={s.tap} onPress={() => go('locations')}>
-                      <T bold color={c.purple}>
+                      <T bold color={c.primary}>
                         {hr ? 'Odaberi postaju' : 'Select station'}
                       </T>
                     </Pressable>
@@ -410,7 +380,7 @@ function Shell() {
               />
             )}
             {tab !== 'radar' && tab !== 'settings' && (
-              <T size={12} color={c.muted} style={{ textAlign: 'center', marginTop: 4 }}>
+              <T size={12} color={c.muted} style={{ textAlign: 'center', marginTop: 16 }}>
                 Izvor: DHMZ · meteo.hr
               </T>
             )}
@@ -423,41 +393,41 @@ function Shell() {
               alignSelf: 'center',
               width: '100%',
               maxWidth: wide ? 620 : 540,
-              paddingVertical: 6,
+              paddingVertical: 3,
             }}
           >
-            {tabs.map(([id, label, Icon]) => {
+            {tabs(hr).map(([id, label, Icon]) => {
               const active = tab === id;
               return (
                 <Pressable
                   key={id}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
-                  onPress={() => go(id)}
+                  onPress={() => (active ? scroll.current?.scrollTo({ y: 0, animated: true }) : go(id))}
                   style={({ pressed }) => [
                     s.center,
                     s.flex,
-                    { gap: 2, minHeight: 58, opacity: pressed ? 0.6 : 1 },
+                    { gap: 2, minHeight: 54, opacity: pressed ? 0.6 : 1 },
                   ]}
                 >
                   <View
                     style={[
                       s.center,
                       {
-                        borderRadius: 18,
+                        borderRadius: 14,
                         backgroundColor: active ? c.raised : 'transparent',
                         paddingHorizontal: 16,
-                        paddingVertical: 5,
+                        paddingVertical: 3,
                       },
                     ]}
                   >
                     <Icon
-                      color={active ? c.purple : c.muted}
+                      color={active ? c.primary : c.muted}
                       size={22}
                       strokeWidth={active ? 2.3 : 1.75}
                     />
                   </View>
-                  <T size={11} bold={active} color={active ? c.purple : c.muted}>
+                  <T size={11} bold={active} color={active ? c.primary : c.muted}>
                     {label}
                   </T>
                 </Pressable>

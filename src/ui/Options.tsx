@@ -14,6 +14,7 @@ import {
   WifiOff,
   ExternalLink,
 } from 'lucide-react-native';
+import { sunCalcLicense } from './SunCalcLicense';
 import { Station } from '../data';
 import { Preferences, searchKey, stationKey, temp } from '../preferences';
 import { T, Heading, Card, Action, styles as s, useUI } from './theme';
@@ -43,10 +44,7 @@ export function Locations({
   ];
   return (
     <View style={s.stack}>
-      <T size={27} bold>
-        {hr ? 'Lokacije' : 'Locations'}
-      </T>
-      <View style={[s.row, { backgroundColor: c.card, borderRadius: 18, paddingHorizontal: 17 }]}>
+      <View style={[s.row, { backgroundColor: c.card, borderRadius: 10, paddingHorizontal: 17 }]}>
         <Search size={20} color={c.muted} />
         <TextInput
           placeholder={hr ? 'Pronađi grad ili postaju' : 'Find city or station'}
@@ -62,18 +60,18 @@ export function Locations({
         onPress={locate}
         disabled={looking}
         accessibilityRole="button"
-        style={[s.row, { backgroundColor: c.raised, borderRadius: 18, padding: 16, gap: 12 }]}
+        style={[s.row, { backgroundColor: c.raised, borderRadius: 10, padding: 16, gap: 12 }]}
       >
-        {looking ? <ActivityIndicator color={c.purple} /> : <LocateFixed color={c.purple} size={24} />}
+        {looking ? <ActivityIndicator color={c.primary} /> : <LocateFixed color={c.primary} size={24} />}
         <View style={s.flex}>
-          <T bold color={c.purple} size={16}>
+          <T bold color={c.primary} size={16}>
             {hr ? 'Koristi moju lokaciju' : 'Use my location'}
           </T>
           <T color={c.muted} regular size={13}>
             {hr ? 'Najbliža hrvatska postaja do 100 km' : 'Nearest Croatian station within 100 km'}
           </T>
         </View>
-        {p.gps && <Check size={18} color={c.purple} />}
+        {p.gps && <Check size={18} color={c.primary} />}
       </Pressable>
       {groups.map((g) =>
         g.items.length ? (
@@ -96,7 +94,7 @@ export function Locations({
                     style={[s.row, s.flex, { minHeight: 48 }]}
                     accessibilityRole="button"
                   >
-                    {key === p.selected && <Check color={c.purple} size={18} />}
+                    {key === p.selected && <Check color={c.primary} size={18} />}
                     <T size={15} bold={p.selected === key} style={s.flex}>
                       {st.name}
                     </T>
@@ -145,7 +143,7 @@ function Choice({
 }) {
   const { c } = useUI();
   return (
-    <View style={{ flexDirection: 'row', padding: 4, borderRadius: 15, backgroundColor: c.raised }}>
+    <View style={{ flexDirection: 'row', padding: 4, borderRadius: 9, backgroundColor: c.raised }}>
       {values.map(([k, label]) => (
         <Pressable
           accessibilityRole="button"
@@ -159,11 +157,11 @@ function Choice({
               minHeight: 43,
               paddingVertical: 6,
               backgroundColor: k === selected ? c.card : 'transparent',
-              borderRadius: 12,
+              borderRadius: 7,
             },
           ]}
         >
-          <T size={13} color={k === selected ? c.purple : c.muted} bold style={{ textAlign: 'center' }}>
+          <T size={13} color={k === selected ? c.primary : c.muted} bold style={{ textAlign: 'center' }}>
             {label}
           </T>
         </Pressable>
@@ -183,11 +181,9 @@ export function Settings({
   failed: string[];
 }) {
   const { p, c, hr } = useUI();
+  const [license, setLicense] = useState(false);
   return (
     <View style={s.stack}>
-      <T size={27} bold>
-        {hr ? 'Postavke' : 'Settings'}
-      </T>
       <Card>
         <Heading Icon={Palette}>{hr ? 'Izgled' : 'Appearance'}</Heading>
         <Choice
@@ -266,7 +262,7 @@ export function Settings({
         </Card>
       )}
       <Card>
-        <Heading Icon={CloudSun}>MeteoRadar · 0.1.0</Heading>
+        <Heading Icon={CloudSun}>MeteoRadar · 0.2.0</Heading>
         <T regular color={c.muted}>
           {hr
             ? 'Neovisna aplikacija. Za službena upozorenja provjeri meteo.hr.'
@@ -278,9 +274,25 @@ export function Settings({
             void Linking.openURL('https://meteo.hr/proizvodi.php?section=podaci&param=xml_korisnici')
           }
         >
-          <T color={c.purple}>Izvor: DHMZ</T>
-          <ExternalLink color={c.purple} size={16} />
+          <T color={c.primary}>Izvor: DHMZ</T>
+          <ExternalLink color={c.primary} size={16} />
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: license }}
+          style={s.tap}
+          onPress={() => setLicense(!license)}
+        >
+          <T color={c.primary}>
+            {hr ? 'Sunce i Mjesec · licenca SunCalc' : 'Sun and Moon · SunCalc license'}{' '}
+            {license ? '−' : '+'}
+          </T>
+        </Pressable>
+        {license && (
+          <T regular size={12} color={c.muted}>
+            {sunCalcLicense}
+          </T>
+        )}
       </Card>
     </View>
   );

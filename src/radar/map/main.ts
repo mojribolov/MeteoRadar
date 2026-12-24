@@ -1,4 +1,6 @@
 import * as L from 'leaflet';
+import { basemaps } from './basemaps';
+import { maxMapZoom } from './tileGrid';
 import { minute, observations, Observation, RadarCache, thresholds, colors } from './opera';
 import { viewport, paint, Screen } from './projection';
 
@@ -41,7 +43,7 @@ const map = L.map('map', {
   center: start,
   zoom,
   minZoom: 4,
-  maxZoom: 13,
+  maxZoom: maxMapZoom,
   zoomControl: false,
   attributionControl: false,
   maxBounds: [
@@ -52,46 +54,7 @@ const map = L.map('map', {
   fadeAnimation: false,
 });
 const updateCities = cities(map, MR_CONFIG, when);
-const gibs = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/';
-const common = { noWrap: true, updateWhenIdle: true, keepBuffer: 1 };
-const roads = L.tileLayer(MR_TILES, common);
-const earth = L.tileLayer(
-  gibs + 'BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg',
-  { ...common, maxNativeZoom: 8, className: 'earth' },
-);
-const borders = L.tileLayer(
-  gibs + 'Reference_Features/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png',
-  { ...common, maxNativeZoom: 9, className: 'outline' },
-);
-let base = earth;
 let missingMap = false;
-function backdrop(terrain: boolean) {
-  if (map.hasLayer(base)) map.removeLayer(base);
-  if (map.hasLayer(borders)) map.removeLayer(borders);
-  base = terrain ? earth : roads;
-  missingMap = false;
-  el('terrain').setAttribute('aria-pressed', String(terrain));
-  el('roads').setAttribute('aria-pressed', String(!terrain));
-  el('nasa').hidden = !terrain;
-  document.body.classList.toggle('relief', terrain);
-  base.addTo(map);
-  if (terrain) borders.addTo(map);
-}
-for (const layer of [roads, earth]) {
-  let failed = false;
-  layer.on('loading', () => {
-    failed = false;
-  });
-  layer.on('tileerror', () => {
-    failed = true;
-  });
-  layer.on('load', () => {
-    if (base !== layer) return;
-    if (layer === earth && failed) backdrop(false);
-    else missingMap = failed;
-    notice();
-  });
-}
 const canvas = L.DomUtil.create(
   'canvas',
   'leaflet-zoom-hide',
@@ -539,7 +502,7 @@ control('center', t('Vrati na postaju', 'Recenter'), () => map.setView(start, zo
 control('layers', t('Slojevi i legenda', 'Layers and legend'), () => showInfo(el('info').hidden));
 control('refresh', t('Najnovija snimka', 'Latest scan'), () => {
   play(false);
-  if (missingMap) base.redraw();
+  retryMap(missingMap);
   if (period === 'recent' || period === 'history') void modelCatalog(true);
   void refresh(true);
 });
@@ -578,20 +541,15 @@ for (const [id, value] of [
     rebuild(frames[selected]);
     void load();
   });
-el('terrain').textContent = t('Reljef', 'Terrain');
-el('roads').textContent = t('Ulice', 'Streets');
-el('terrain').onclick = () => {
-  backdrop(true);
-  showInfo(false);
-};
-el('roads').onclick = () => {
-  backdrop(false);
-  showInfo(false);
-};
+el('baseTitle').textContent = t('Podloga karte', 'Basemap');
+el('terrain').textContent = t('Satelitska', 'Satellite');
+el('roads').textContent = t('Standardna', 'Standard');
+el('dark').textContent = t('Tamna', 'Dark');
+el('mapFallback').textContent = t('Satelitska podloga nije dostupna', 'Satellite basemap unavailable');
 el('satLabel').textContent = t('Meteosat · svaka 3 sata', 'Meteosat · every 3 hours');
 el('about').textContent = t(
-  'Vrijeme za Zagreb. Plava crta označava mjerenja, žuta prognozu. Oznake DHMZ-a prikazuju vrijeme postaje ili prognozu za mjesto u odabranom satu. Podloga NASA je statična. Satelitske snimke imaju zasebnu traku.',
-  'Zagreb time. Blue marks observations, yellow shows forecasts. DHMZ labels show station readings with their own time or a town forecast at the selected hour. NASA terrain is static. Satellite imagery has its own timeline.',
+  'Vrijeme za Zagreb. Plava crta označava mjerenja, žuta prognozu. Oznake DHMZ-a prikazuju vrijeme postaje ili prognozu za mjesto u odabranom satu. Satelitska podloga je mozaik iz 2016. Snimke naoblake potraži na zasebnoj traci Meteosata.',
+  'Zagreb time. Blue marks observations, yellow shows forecasts. DHMZ labels show station readings with their own time or a town forecast at the selected hour. The satellite basemap is a 2016 mosaic. Cloud imagery is on the separate Meteosat timeline.',
 );
 el('missing').textContent = t('Bez radarskog podatka', 'No radar data');
 el('changes').textContent = t(
@@ -616,7 +574,7 @@ document.querySelectorAll('a').forEach((a) => {
 document.addEventListener('visibilitychange', () => activity(document.hidden));
 Object.assign(window, { radarActive: (active: boolean) => activity(!active) });
 window.addEventListener('online', () => {
-  if (missingMap) base.redraw();
+  retryMap(missingMap);
   if (period === 'recent' || period === 'history') void modelCatalog(true);
   void refresh(true);
 });
@@ -639,7 +597,15 @@ window.setInterval(() => {
 }, 30000);
 if (typeof ResizeObserver !== 'undefined')
   new ResizeObserver(() => map.invalidateSize()).observe(el('map'));
-backdrop(true);
+const retryMap = basemaps(
+  map,
+  MR_TILES,
+  (missing) => {
+    missingMap = missing;
+    notice();
+  },
+  () => showInfo(false),
+);
 tabs();
 void modelCatalog();
 play(false);

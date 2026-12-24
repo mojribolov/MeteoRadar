@@ -38,7 +38,7 @@ const assert = require('node:assert/strict');
       await page.waitForTimeout(860);
     }
     await pinch(144, 36);
-    await map.locator('img[src*="/6/"]').first().waitFor();
+    await map.locator('#map[data-zoom="6"]').first().waitFor();
     console.log('2-finger zoom 8 to 6 OK');
     const marker = map.locator('.station');
     const initial = await marker.boundingBox();
@@ -51,7 +51,7 @@ const assert = require('node:assert/strict');
     assert.ok((await marker.boundingBox()).y > initial.y + 120);
     console.log('Touch drag passed');
     await pinch(43, 90);
-    await map.locator('img[src*="/7/"]').first().waitFor();
+    await map.locator('#map[data-zoom="7"]').first().waitFor();
     await rain.waitFor();
     await page.waitForTimeout(1500);
     console.log('2-finger zoom 6 to 7 OK');

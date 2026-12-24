@@ -86,7 +86,7 @@ async function main() {
     assert.ok((await station.boundingBox()).x > start.x + 45);
     await map.locator('#center').click();
     await map.locator('#in').click();
-    await map.locator('img[src*="/9/"]').first().waitFor();
+    await map.locator('#map[data-zoom="9"]').first().waitFor();
     await rain.waitFor();
     await map.locator('#time').press('ArrowLeft');
     const prior = await loaded(latest);
@@ -130,9 +130,17 @@ async function main() {
     await map.locator('[data-period=history]').click();
     await rain.waitFor();
     assert.ok(+(await map.locator('#time').getAttribute('max')) > 9);
-    await map.locator('#layers').click();
-    await map.locator('#roads').click();
-    await map.locator('img[src*="tile.openstreetmap.org"]').first().waitFor();
+    const historyTime = await sample();
+    const pin = await station.boundingBox();
+    for (const [id, mode] of [['roads', 'standard'], ['dark', 'dark'], ['terrain', 'satellite']]) {
+      await map.locator('#layers').click();
+      await map.locator('#' + id).click();
+      await map.locator('#map[data-basemap="' + mode + '"] img.leaflet-tile-loaded').first().waitFor();
+      assert.equal(await sample(), historyTime);
+      assert.deepEqual(await station.boundingBox(), pin);
+      assert.equal(await map.locator('#percent').textContent(), '70%');
+    }
+    console.log('Basemap changes preserve location, history timestamp and opacity');
     console.log('15 and 30 min steps, forecasts, layers, history, satellite and street map passed');
     await button('DHMZ GIF');
     await button('Pause animation');

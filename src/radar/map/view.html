@@ -49,7 +49,10 @@
     </button>
   </div>
   <div id="info" class="glass" hidden>
-    <div class="choice"><button id="terrain"></button><button id="roads"></button></div>
+    <div id="baseTitle"></div>
+    <div class="choice" role="group" aria-labelledby="baseTitle">
+      <button id="terrain"></button><button id="roads"></button><button id="dark"></button>
+    </div>
     <label for="opacity" id="opacityTitle"></label><output id="percent">75%</output>
     <input type="range" min="10" max="100" step="5" value="75" id="opacity" />
     <div id="about"></div>
@@ -59,6 +62,11 @@
       <a href="https://meteo.hr/">DHMZ</a> · <a href="https://www.dwd.de/copyright">DWD ICON-EU</a> ·
       <a href="https://www.eumetsat.int/">EUMETSAT</a> ·
       <a href="https://www.earthdata.nasa.gov/data/tools/worldview">NASA Worldview / GIBS</a>
+    </p>
+    <p>
+      <a href="https://cloudless.eox.at/">EOxCloudless https://cloudless.eox.at</a> by
+      <a href="https://eox.at/">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016)
+      · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
     </p>
     <div id="nodata"><i></i><span id="missing"></span></div>
     <a href="https://eumetnet.github.io/openradardata-documentation/1-ORD-API-overview/">EUMETNET OPERA</a>
@@ -72,8 +80,10 @@
   <div id="notice" role="status" hidden></div>
   <div id="attribution">
     <a id="credit" href="https://creativecommons.org/licenses/by/4.0/">EUMETNET OPERA · CC BY 4.0</a> ·
-    <span id="nasa">NASA GIBS · </span>
-    <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+    <span id="mapFallback" role="status" hidden></span>
+    <a id="eox" href="https://maps.eox.at/">EOX 2016</a>
+    <span id="nasa"> · NASA GIBS</span>
+    <span id="osm"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></span>
   </div>
 </main>
 <footer>

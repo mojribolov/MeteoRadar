@@ -5,6 +5,9 @@ import WebView from 'react-native-webview';
 const local = 'https://meteoradar.invalid/';
 const sources = [
   'https://www.dwd.de/copyright',
+  'https://maps.eox.at/',
+  'https://cloudless.eox.at/',
+  'https://eox.at/',
   'https://www.earthdata.nasa.gov/data/tools/worldview',
   'https://www.eumetsat.int/',
   'https://meteo.hr/',
@@ -39,7 +42,7 @@ export function MapSurface({ html, title, payload }: { html: string; title: stri
       onLoad={send}
       accessibilityLabel={title}
       originWhitelist={['*']}
-      applicationNameForUserAgent="MeteoRadar/0.5.0 (hr.rasodigital.meteoradar; github.com/mojribolov/MeteoRadar)"
+      applicationNameForUserAgent="MeteoRadar/0.6.0 (hr.rasodigital.meteoradar; github.com/mojribolov/MeteoRadar)"
       allowFileAccess={false}
       allowFileAccessFromFileURLs={false}
       allowUniversalAccessFromFileURLs={false}
@@ -51,6 +54,7 @@ export function MapSurface({ html, title, payload }: { html: string; title: stri
       scrollEnabled={false}
       overScrollMode="never"
       setBuiltInZoomControls={false}
+      domStorageEnabled
       cacheEnabled
       onOpenWindow={(e) => open(e.nativeEvent.targetUrl)}
       onShouldStartLoadWithRequest={(req) => {

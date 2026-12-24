@@ -1,8 +1,20 @@
 # Provjera europskog radara OPERA
 
-Dana 23. prosinca 2026. provjereni su javni [ORD API](https://eumetnet.github.io/openradardata-documentation/2-ORD-API-discovering-and-accessing-data/) i jedna stvarna datoteka OPERA NIMBUS. Ova provjera služi budućem razvoju. Aplikacija zasad prikazuje samo mjerenja DHMZ-a.
+Dana 23. prosinca 2026. provjereni su javni [ORD API](https://eumetnet.github.io/openradardata-documentation/2-ORD-API-discovering-and-accessing-data/) i jedna stvarna datoteka OPERA NIMBUS. Slijedi zapis o izvornoj provjeri ODIM-a i o GeoTIFF-u koji aplikacija koristi od 0.3.0.
 
-## Rezultat
+## Interaktivna karta u 0.3.0
+
+Aplikacija za posljednjih 165 minuta traži RATE iz formata GeoTIFF. Izvor je [EUMETNET OPERA](https://eumetnet.github.io/openradardata-documentation/2-ORD-API-discovering-and-accessing-data/) pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). MeteoRadar mijenja projekciju, odabire vidljivo područje i boji piksele. [Opis proizvoda NIMBUS](https://www.eumetnet.eu/wp-content/uploads/2024/06/NIMBUS_datasheet_composites_1.0_13062024.pdf) potvrđuje mrežu od 2 km, termin svakih 15 minuta i jačinu oborine u mm/h.
+
+U provjeri 24. prosinca 2026. dohvaćeno je devet stvarnih termina. GeoTIFF od 05.30 UTC zauzimao je 1 827 948 bajtova. Za prikaz Zagreba širine 393 i visine 670 piksela na razini 8 trebala su 243 728 bajta podataka iz datoteke. Pročitani su zaglavlje od 8 192 bajta i dva bloka od 195 695 i 39 841 bajta. Podloga i katalog nisu uračunati. Veličina ovisi o snimci i mjerilu.
+
+- `src/radar/map/opera.ts` prihvaća samo prepoznate poveznice sa službenog poslužitelja u odgovoru CoverageJSON. Termin mora postojati u vremenskoj osi i odgovarati nazivu datoteke te sadržaju metapodataka GDAL. Zadržava se devet zadnjih dostupnih termina, bez nadomještanja nedostajućih. Automatska provjera ide svakih pet minuta dok je karta otvorena u prvom planu. Ako je posljednji kadar stariji od 45 minuta, označava se zastarjelim.
+- Zahtjevi HTTP Range dohvaćaju potrebne blokove 512 × 512. Pri čitanju se provjeravaju veličina, projekcija, oznake i kompresija. Prvi kanal je RATE, drugi je pokazatelj kvalitete. Vrijednost NaN ovog proizvoda znači ispod praga detekcije. Kod −9 999 000 i područja izvan mreže označeni su sivom šrafurom. Ispod 0,01 mm/h sloj je proziran. Greška dohvata skriva nevaljani kadar.
+- `src/radar/map/projection.ts` po koordinatama središta piksela pretvara Web Mercator u elipsoidnu Lambertovu azimutalnu ekvivalentnu projekciju s ishodištem 55° N i 10° E, WGS84. Odabire izvorni piksel bez interpolacije. Rezultati za Zagreb, Pulu, Dubrovnik i kutove mreže uspoređeni su s PROJ-om.
+- Leaflet i Pako dolaze u aplikaciji. Izgradnja ih spaja u lokalni HTML za WebView i preglednik bez udaljenih skripti. [OpenStreetMap](https://www.openstreetmap.org/copyright) služi kao podloga. Poštuju se [pravila za pločice](https://operations.osmfoundation.org/policies/tiles/), oznaka autora, identifikacija aplikacije i HTTP predmemorija. Podloga se ne preuzima za izvanmrežnu uporabu. Dobavljač vidi tražene pločice pa može zaključiti približno područje pregleda. Položaj markera je javna postaja. Koordinate uređaja ne šalju se u zahtjevima.
+- Pokreni `npm run check`, `npm test` i `node --import tsx tests/map-live.ts`. Za provjeru uživo potrebna je mreža. Za ručnu provjeru zamijeni format u primjeru niže s `format=GeoTIFF` i unesi aktualno vrijeme.
+
+## Provjera ODIM-a
 
 Za upit s parametrom standard_name=RATE i formatom ODIM API je odgovorio s HTTP 200. CoverageJSON je sadržavao poveznice na tri europska kompozita s terminima 09.30, 09.45 i 10.00 UTC. Za analizu je preuzet posljednji, OPERA@20261223T1000@0@RATE.h5. Veličina je bila 1 524 625 bajtova.
 
@@ -34,4 +46,4 @@ curl -GsS 'https://api.meteogate.eu/eu-eumetnet-weather-radar/collections/observ
 
 U HDF5 datoteci provjeri putanje /what, /where, /dataset1/what, /dataset1/data1/what i /dataset1/data1/data. Matrica kreće od gornjega lijevog kuta. Za svaku novu datoteku pročitaj projekciju, mjerilo i kodove iz njezinih atributa.
 
-**Izvor je EUMETNET OPERA.** I odgovor i [službena dokumentacija](https://eumetnet.github.io/openradardata-documentation/1-ORD-API-overview/) za kompozite navode [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Za prerađenu kartu treba označiti reprojekciju, bojanje i druge promjene. Sirove datoteke nisu u repozitoriju. Za prijedlog integracije pogledaj [plan razvoja](../ROADMAP.md).
+**Izvor je EUMETNET OPERA.** I odgovor i [službena dokumentacija](https://eumetnet.github.io/openradardata-documentation/1-ORD-API-overview/) za kompozite navode [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Za prerađenu kartu treba označiti reprojekciju, bojanje i druge promjene. Sirove datoteke nisu u repozitoriju.

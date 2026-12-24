@@ -10,6 +10,10 @@ GIF nije posebno naveden u katalogu XML-a. [Opći uvjeti DHMZ-a](https://meteo.h
 
 [Animirani kompozit](https://vrijeme.hr/anim_kompozit.gif) pri provjeri je imao 720 × 751 piksela i 29 okvira, uključujući djelomične kadrove. [DHMZ-ov opis radara](https://meteo.hr/podaci.php?section=podaci_mjerenja&param=radari&el=kompozit&acto=anim) navodi mjerenja svakih pet minuta. Radar prikazuje procjenu intenziteta oborine pri tlu u mm/h. Vrijeme na snimci označava početak mjerenja. HTTP zaglavlje Last-Modified označava promjenu datoteke. Vrijeme preuzimanja opisuje samo osvježavanje lokalne kopije. Iz tih slika aplikacija ne predviđa kretanje oborine.
 
+## Interaktivna karta
+
+Izvor oborina je EUMETNET OPERA pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). MeteoRadar obavlja reprojekciju na [podlogu OpenStreetMap](https://www.openstreetmap.org/copyright) i bojenje prema mm/h. [Tehnički opis i provjera GeoTIFF-a](OPERA.md) navode izvore, pravila, preračunavanje, pragove i promet. Karta i izvorni GIF prikazuju mjerenja različitih rokova i razlučivosti. Widgeti i statični prikaz na početnom zaslonu ostaju na DHMZ-u.
+
 ## Mjerenja
 
 | Podaci | XML struktura | Obrada |

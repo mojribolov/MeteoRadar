@@ -1,17 +1,18 @@
 # MeteoRadar
 
-Android aplikacija za mjerenja DHMZ-a, prognozu, upozorenja i animirani radar. Sučelje radi i u pregledniku. Nema registracije, oglasa ni komercijalnog API-ja.
+Android aplikacija za mjerenja DHMZ-a, prognozu, upozorenja i interaktivni radar. Sučelje radi i u pregledniku. Nema registracije, oglasa ni komercijalnog API-ja.
 
-**Izvor: DHMZ, Državni hidrometeorološki zavod.** MeteoRadar je neovisna aplikacija. Za odluke o sigurnosti provjeri [službena upozorenja](https://meteo.hr/naslovnica-upozorenja-zupanije.php?tab=upozorenja). [Izvori i uvjeti](docs/SOURCES.md) objašnjavaju odakle dolaze vrijednosti, kakva im je vremenska oznaka i kako se označava zastarjelost.
+**Izvor: DHMZ, Državni hidrometeorološki zavod.** Za interaktivni radar koriste se i EUMETNET OPERA te OpenStreetMap. MeteoRadar je neovisna aplikacija. Za odluke o sigurnosti provjeri [službena upozorenja](https://meteo.hr/naslovnica-upozorenja-zupanije.php?tab=upozorenja). [Izvori i uvjeti](docs/SOURCES.md) objašnjavaju odakle dolaze vrijednosti, kakva im je vremenska oznaka i kako se označava zastarjelost.
 
 ## Na mobitelu
 
 1. Instaliraj testni APK na Android s 64-bitnim ARM procesorom. Ako Android traži dopuštenje, odobri instalaciju samo aplikaciji iz koje otvaraš svoju provjerenu datoteku. Nakon instalacije dopuštenje možeš isključiti.
-2. Prvi put otvori aplikaciju uz internetsku vezu. Početni odabir je Zagreb-Maksimir. Pod **Lokacije** pronađi postaju ili odaberi **Koristi moju lokaciju**. Za omiljene dodirni zvjezdicu.
-3. Na početnom zaslonu uređaja otvori popis widgeta i potraži **MeteoRadar**. Postavke su zasebne za svaku kopiju. Upute za svih pet veličina i napomene za Xiaomi potraži u [vodiču za widgete](plugins/widgets/README.md).
+2. Prvi put otvori aplikaciju uz internetsku vezu. Početni odabir je Zagreb-Maksimir. Pri prvom otvaranju kartice **Lokacije** na novoj instalaciji možeš dopustiti automatski odabir najbliže postaje. Za ponovnu provjeru odaberi **Koristi moju lokaciju**. Postojeći ručni odabir se čuva. Za omiljene dodirni zvjezdicu.
+3. Na početnom zaslonu uređaja otvori popis widgeta i potraži **MeteoRadar**. Postavke su zasebne za svaku kopiju. Novi **Sat i prognoza 4×3** prikazuje sat, datum, trenutačno mjerenje i prognozu za četiri dana. Za prikaz na vlastitoj pozadini odaberi 100 % prozirnosti. Upute za svih šest widgeta i napomene za Xiaomi potraži u [vodiču za widgete](plugins/widgets/README.md).
 4. Povuci satnu prognozu ulijevo za sljedeće sate. Dodirni sat za detalje ili dan za službeni opis, ako postoji. Za grafikon, Sunce i Mjesec, obližnje postaje i ostala mjerenja pomakni stranicu prema dolje. Dodir na **Vrijeme** na otvorenom početnom zaslonu vraća te na vrh.
-5. Bijela tipka **Radar oborina** otvara animaciju DHMZ-a. Odaberi **Pauza** za zaustavljanje, **Pokreni** za nastavak i **Povećaj** za cijeli zaslon. Uvećanu snimku pomiči prstom. Tipke + i − mijenjaju mjerilo, a dodir postotka vraća izvorni prikaz. U preglednicima bez ImageDecodera GIF se prikazuje bez pauze.
-6. Ikona dijeljenja priprema tekst s izmjerenim vrijednostima odabrane postaje i vremenom mjerenja. Izbor primatelja i slanje prepušteni su korisniku. U pregledniku bez sustavnog dijeljenja tekst se može kopirati.
+5. Tipka **Radar oborina** i kartica **Radar** otvaraju interaktivnu kartu. Pomakni kartu prstom, približi je s dva prsta ili tipkama + i −. Ciljnik vraća prikaz na postaju, a ikona slojeva otvara postavku prozirnosti i legendu. Strelicama ili povlačenjem klizača odaberi vrijeme. Žuta tipka pokreće i zaustavlja prikaz do devet posljednjih mjerenja. Kružna strelica vraća najnovije mjerenje. Vrijeme je prikazano za Zagreb.
+6. Za izvorni radar Hrvatske odaberi **DHMZ GIF**. Koristi **Pauza** za zaustavljanje, **Pokreni** za nastavak i **Povećaj** za cijeli zaslon. Uvećanu snimku pomiči prstom. Tipke + i − mijenjaju mjerilo, a dodir postotka vraća izvorni prikaz. U preglednicima bez ImageDecodera GIF se prikazuje bez pauze.
+7. Ikona dijeljenja priprema tekst s izmjerenim vrijednostima odabrane postaje i vremenom mjerenja. Izbor primatelja i slanje prepušteni su korisniku. U pregledniku bez sustavnog dijeljenja tekst se može kopirati.
 
 Instalirani testni APK sadrži aplikacijski kod i ne traži pokrenut Metro, računalo ili korisnički račun. To je testna verzija s razvojnim potpisom. Nemoj je slati u trgovinu. Za zamjenu ranije verzije s drugim potpisom Android može zahtijevati deinstalaciju koja briše lokalne postavke i widgete.
 
@@ -39,9 +40,9 @@ npm run web:build
 npm run preview
 ```
 
-Otvori [lokalni pregled](http://127.0.0.1:4173). Oba web načina prosljeđuju samo odobrene DHMZ adrese preko lokalne rute `/dhmz/`. Time se rješava ograničenje pristupa podacima s druge domene u pregledniku. Sam sadržaj mape `dist` bez te rute nema žive podatke. Nema instalacije na MyDataKnoxu.
+Otvori [lokalni pregled](http://127.0.0.1:4173). Oba web načina prosljeđuju samo odobrene DHMZ adrese preko lokalne rute `/dhmz/`. Time se rješava ograničenje pristupa podacima s druge domene u pregledniku. Sam sadržaj mape `dist` bez te rute nema žive podatke. Interaktivna karta izravno traži podatke od MeteoGatea, EUMETSAT-a i OpenStreetMapa. Nema instalacije na MyDataKnoxu.
 
-Za prenosivu arhivsku verziju nakon web izgradnje pokreni `npm run archive`. Datoteka `build/MeteoRadar.html` sadrži postojeći web paket i kopiju stvarnih odgovora u trenutku izvoza. Prikazuje datum arhive. Zastarijevanje i istek upozorenja ostaju uključeni, pa se s vremenom može prikazivati manje dana. Arhiva ne dohvaća novija mjerenja. Za prikaz komprimiranih meteograma potreban je preglednik s podrškom za DecompressionStream.
+Za prenosivu arhivsku verziju nakon web izgradnje pokreni `npm run archive`. Datoteka `build/MeteoRadar.html` sadrži postojeći web paket i kopiju stvarnih odgovora u trenutku izvoza. Prikazuje datum arhive. Zastarijevanje i istek upozorenja ostaju uključeni, pa se s vremenom može prikazivati manje dana. Arhiva ne dohvaća novija mjerenja i prikazuje samo DHMZ GIF u kartici radara. Za prikaz komprimiranih meteograma potreban je preglednik s podrškom za DecompressionStream.
 
 ## Android izgradnja
 
@@ -59,13 +60,19 @@ APK nastaje u `android/app/build/outputs/apk/release/app-release.apk`, a AAB u `
 
 Alati za pripremu paketa koriste testni potpis iz generiranog projekta. Prije bilo kakve distribucije treba postaviti zaseban produkcijski ključ izvan repozitorija, provjeriti aktualne zahtjeve trgovine i potvrditi prava korištenja snimki za predviđeni način distribucije.
 
+## Provjera testne verzije 0.3.0
+
+Na Androidu 9 u emulatoru provjereni su nadogradnja s verzije 0.2.0 i prikaz svih šest widgeta u testnom Androidovu pokretaču. Za simulirani položaj kod pulske zračne luke postavke su predložile Pula-aerodrom. Ručno spremljena Rijeka ostala je odabrana pri ponovnom otvaranju. Prikaz stvarnog kadra OPERA posebno je provjeren i na WebViewu 66. Prvo učitavanje može potrajati dok se preuzimaju podloga i radarski podaci.
+
+U Chromiumu su provjereni povlačenje i zumiranje s dva prsta, pomicanje klizača i promjena kadra, prozirnost, animacija te rad s prekinutom vezom. Testovi koriste stvarne podatke, a prekid veze simulira se blokiranjem zahtjeva. Prikaz sličica u izborniku na fizičkom Xiaomi uređaju s HyperOS-om još treba potvrditi.
+
 ## Provjera i ograničenja
 
-- `npm test` radi bez mreže. `npm run test:live` izravno provjerava 11 XML adresa i animirani GIF. `npm run check` provjerava TypeScript.
-- Uz pokrenuti lokalni pregled, instaliraj Playwright za razvoj pomoću `npm install --no-save playwright`, zatim `npx playwright install chromium` i `node scripts/check-web.cjs`. Postojeći Chromium možeš odabrati varijablom CHROMIUM. Provjera koristi simuliranu GPS lokaciju i stvarne DHMZ odgovore. Očekuje prognozu za sutra i aktivne postaje Pula-aerodrom i Zagreb-Maksimir.
+- `npm test` radi bez mreže. `npm run test:live` izravno provjerava 11 XML adresa i animirani GIF. `npm run check` generira kartu i provjerava TypeScript. Naredba `node --import tsx tests/map-live.ts` provjerava katalog OPERA i dekodiranje blokova za područje Zagreba. Nakon prebuilda pokreni i `node plugins/widgets/tests/WidgetLayoutsTest.cjs`.
+- Uz pokrenuti lokalni pregled, instaliraj Playwright za razvoj pomoću `npm install --no-save playwright`, zatim `npx playwright install chromium` i `node scripts/check-web.cjs`. Za provjeru gesta s jednim i dva prsta pokreni `node scripts/check-gestures.cjs`. Postojeći Chromium možeš odabrati varijablom CHROMIUM. Provjera koristi simuliranu GPS lokaciju i stvarne odgovore DHMZ-a i OPERA-e. Očekuje barem tri dostupne snimke, prognozu za sutra i aktivne postaje Pula-aerodrom i Zagreb-Maksimir.
 - GPS ne šalje koordinate poslužitelju. Traži najbližu hrvatsku postaju do 100 km dok je aplikacija otvorena. Sprema se naziv postaje. Ručni odabir isključuje GPS. Neki gradovi nemaju zasebnu postaju.
-- Temperatura na vrhu je mjerenje. Satna traka prikazuje do 48 sljedećih punih sati iz prognoze modela za mjesto koje ima odgovarajući meteogram. Dodir sata otkriva i vrijeme izrade. Raspon za dan pripada prognozi za naznačeno područje. Prognoze od trećeg do petog dana obuhvaćaju kopno ili Jadran. Popis upozorenja odnosi se na Hrvatsku. Radar prikazuje snimljene oborine nad Hrvatskom i okolicom.
+- Temperatura na vrhu je mjerenje. Satna traka prikazuje do 48 sljedećih punih sati iz prognoze modela za mjesto koje ima odgovarajući meteogram. Dodir sata otkriva i vrijeme izrade. Raspon za dan pripada prognozi za naznačeno područje. Prognoze od trećeg do petog dana obuhvaćaju kopno ili Jadran. Popis upozorenja odnosi se na Hrvatsku. Karta pokriva dio Europe za koji OPERA ima mjerenja. Prikazuje procjenu jačine oborine na mreži 2 km. Veće povećanje ne povećava preciznost. Sivo šrafirana područja nemaju podatke. Opažanja se obično objavljuju s odmakom. Nema prognoze kretanja oborina.
 - Prognoza po satima dostupna je samo za postaje povezane s meteogramom. Izlazak i zalazak Sunca i Mjeseca izračunavaju se na uređaju prema datumu i koordinatama postaje. Obližnja mjerenja obuhvaćaju do četiri druge postaje unutar 100 km od odabrane.
 - Jezik aplikacije može biti hrvatski ili engleski. Izvorni opis prognoze ostaje na hrvatskom. Europski XML nema GPS koordinate. Ostali izvori daju samo djelomičnu pokrivenost i ponegdje nemaju mjerenja.
-- Spremljena mjerenja rade bez mreže nakon prvog uspješnog dohvata. Aplikacija i widgeti imaju odvojene predmemorije. Android može ukloniti spremljene radarske datoteke. Preglednik čuva radarsku sliku samo dok je stranica otvorena.
-- [Plan razvoja](ROADMAP.md) uključuje OPERA i MapLibre, [povijest izmjena](CHANGELOG.md) bilježi izvedene korake, a [upute za razvoj](AGENTS.md) služe za nastavak rada.
+- Spremljena mjerenja rade bez mreže nakon prvog uspješnog dohvata. Aplikacija i widgeti imaju odvojene predmemorije. Android može ukloniti spremljene radarske datoteke. Za otvaranje karte potreban je internet. Već učitani dijelovi radara OPERA ostaju u memoriji dok je karta otvorena. Ako je izvor nedostupan odaberi **DHMZ GIF**. Na Androidu je zadnji uspješno učitan GIF dostupan iz predmemorije dok ga sustav ne ukloni.
+- [Opis radara OPERA](docs/OPERA.md) i [plan razvoja](ROADMAP.md) opisuju prikaz karte i moguće nadogradnje, [povijest izmjena](CHANGELOG.md) bilježi izvedene korake, a [upute za razvoj](AGENTS.md) služe za nastavak rada.

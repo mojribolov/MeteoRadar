@@ -1,5 +1,12 @@
 # Povijest izmjena
 
+## 0.3.0, testna verzija od 24. prosinca 2026.
+
+- Interaktivni radar prikazuje stvarne europske kompozite OPERA na karti OpenStreetMap. Dodani su pomicanje i zumiranje, povratak na postaju, do devet termina, reprodukcija, prozirnost, legenda i prikaz bez donje navigacije. Nacionalni DHMZ GIF ostaje u zasebnom prikazu.
+- Dodan je Android widget **Sat i prognoza 4×3**. Vrijeme i datum osvježava sustav, a mjerenja i regionalne prognoze dolaze iz DHMZ-a. Svih šest widgeta dobilo je zasebne prikaze u izborniku.
+- Novi widget automatski bira najbližu dostupnu postaju uz dopuštenje. Ručno spremljena postaja ostaje pri ponovnom uređivanju. Prvi ulazak u Lokacije nakon nove instalacije također traži najbližu postaju. Ispravljen je oštećeni znak u nazivu postaje NP Plitvička jezera.
+- Dodane su provjere stvarnih radarskih podataka, projekcije, komprimiranih piksela, pogrešaka pri učitavanju i automatskog odabira lokacije.
+
 ## 0.2.0, testna verzija od 24. prosinca 2026.
 
 - Preuređen je početni zaslon. Zaglavlje ostaje vidljivo i nakon pomicanja prikazuje naziv postaje. Pretraga, omiljene postaje, dijeljenje mjerenja i prečac za radar nalaze se uz trenutačno vrijeme.

@@ -157,3 +157,16 @@ test('disabling local storage does not prevent display of live data', async () =
   });
   assert.equal((await client.loadWeather()).stations.length, 1);
 });
+
+test('station day or night comes from a valid VrijemeZnak suffix only', () => {
+  const night = (symbol: string) => {
+    const xml = hr.replace('</Podatci>', '<VrijemeZnak>' + symbol + '</VrijemeZnak></Podatci>');
+    return parseFeed('hr', xml).stations?.[0].night;
+  };
+  assert.equal(night('1n'), true);
+  assert.equal(night('42'), false);
+  assert.equal(night('0n'), undefined);
+  assert.equal(night('43n'), undefined);
+  assert.equal(night('-'), undefined);
+  assert.equal(parseFeed('hr', hr).stations?.[0].night, undefined);
+});

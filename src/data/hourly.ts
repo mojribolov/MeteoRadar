@@ -11,6 +11,8 @@ export type Hour = {
   direction?: string;
   wind?: number;
 };
+type MapPlace = { name: string; lat: number; lon: number };
+export type MapForecast = { issued: number; places: (MapPlace & { hours: Hour[] })[] };
 export type Hourly = {
   /** Upcoming hourly strip only. */
   hours: Hour[];
@@ -45,6 +47,27 @@ export function forecastPlace(station: Pick<Station, 'name' | 'eu'>) {
   return aliases.get(station.name) ?? station.name.replace(/^(.+)-aerodrom$/, 'Zračna luka $1');
 }
 
+// Labels identify model locations. Coordinates remain the reporting station's.
+export function mapPlaces(stations: Station[] = []): MapPlace[] {
+  const places = new Map<string, MapPlace>();
+  for (const station of stations) {
+    const { lat, lon } = station;
+    const name = forecastPlace(station);
+    if (
+      !name ||
+      station.stale ||
+      lat == null ||
+      lon == null ||
+      !(lat >= 42 && lat <= 47 && lon >= 13 && lon <= 20)
+    )
+      continue;
+    const key = name.toUpperCase();
+    if (!places.has(key)) places.set(key, { name, lat, lon });
+    if (places.size === 128) break;
+  }
+  return [...places.values()];
+}
+
 type Forecast = { issued: number; hours: Hour[]; later: Hour[] };
 type Feed = { issued: number; xml: string };
 const parser = new XMLParser({ ignoreAttributes: false, parseTagValue: false, processEntities: false });
@@ -62,74 +85,117 @@ export function readMeteogram(xml: string): Feed {
   return { xml, issued };
 }
 
-// Only build an XML tree for the selected location (~20 kB of a 6.6 MB national file).
-// Do not interpolate a user-selected name into a regular expression.
-export function parsePlace(feed: Feed, place: string): Forecast | undefined {
-  const name = place.toUpperCase();
+// The map and the single-place forecast share one scanner. No per-city scan
+// of the national file and no persistent index or cache of map locations.
+function* locations(feed: Feed) {
   const pattern = /<grad\s+[^>]{0,240}?\bime=["']([^"']{1,100})["'][^>]{0,240}>/g;
   let match;
   while ((match = pattern.exec(feed.xml))) {
-    if (match[1].toUpperCase() !== name) continue;
-    const end = feed.xml.indexOf('</grad>', pattern.lastIndex);
-    if (end < 0 || end - match.index > 75_000) throw Error('Invalid place');
-    const fragment = feed.xml.slice(match.index, end + 7);
-    if (XMLValidator.validate(fragment) !== true) throw Error('Invalid place XML');
-    const city = parser.parse(fragment).grad;
-    if (city?.['@_ime']?.toUpperCase() !== name || !city.dan || city.grad) {
-      throw Error('Invalid place data');
-    }
-    const hours: Hour[] = [];
-    const later: Hour[] = [];
-    let run: number | undefined;
-    for (const row of Array.isArray(city.dan) ? city.dan : [city.dan]) {
-      // Keep every published time through day seven, without synthesising missing hours.
-      if (!/^\d{1,3}$/.test(row?.['@_leadtime'])) continue;
-      const lead = Number(row['@_leadtime']);
-      if (lead < 1 || lead > 168) continue;
-      const coarse = lead > 72;
-      let at: number;
-      try {
-        at = measurement(row['@_datum'], row['@_sat']);
-      } catch (error) {
-        if (coarse) continue;
-        throw error;
-      }
-      run ??= at - lead * HOUR;
-      const expected = run + lead * HOUR;
-      // The repeated Croatian autumn 02:00 is uniquely identified by its model lead.
-      if (
-        at + HOUR === expected &&
-        row['@_sat'] === '02' &&
-        measurement(row['@_datum'], '03') === at + 2 * HOUR
-      )
-        at = expected;
-      const previous = later[later.length - 1] ?? hours[hours.length - 1];
-      if (at !== expected || at <= (previous?.at ?? 0)) {
-        // A bad outlook row must not invalidate an otherwise usable hourly forecast.
-        if (coarse) continue;
-        throw Error('Invalid meteogram sequence');
-      }
-      if (!/^[+-]?\d+(?:\.\d+)?$/.test(row.t_2m)) continue;
-      const temp = Number(row.t_2m);
-      if (temp < -95 || temp > 65) continue;
-      const hour: Hour = { at, temp };
-      const symbol = /^(\d{1,2})(n?)$/.exec(row.simbol);
-      if (symbol && +symbol[1] >= 1 && +symbol[1] <= 42) {
-        hour.code = +symbol[1];
-        hour.night = symbol[2] === 'n';
-      }
-      if (/^\d{1,3}$/.test(row.vjerojatnost) && +row.vjerojatnost <= 100) {
-        hour.probability = +row.vjerojatnost;
-      }
-      // The number encodes a category of wind strength, not a velocity in m/s.
-      const wind = /^(?:((?:N|S)?[EW]|N|S)[1-4]|(C)0)$/.exec(row.vjetar);
-      if (wind) hour.direction = wind[1] || wind[2];
-      if (coarse) later.push(hour);
-      else hours.push(hour);
-    }
-    if (!hours.length) throw Error('Missing valid hours');
-    return { issued: feed.issued, hours, later };
+    yield { name: match[1].toUpperCase(), start: match.index, body: pattern.lastIndex };
   }
+}
+
+export function parsePlace(feed: Feed, place: string): Forecast | undefined {
+  const name = place.toUpperCase();
+  for (const match of locations(feed)) {
+    if (match.name === name) return parseFragment(feed, match);
+  }
+}
+
+function parseFragment(
+  feed: Feed,
+  { name, start, body }: { name: string; start: number; body: number },
+): Forecast {
+  const end = feed.xml.indexOf('</grad>', body);
+  if (end < 0 || end - start > 75_000) throw Error('Invalid place');
+  const fragment = feed.xml.slice(start, end + 7);
+  if (XMLValidator.validate(fragment) !== true) throw Error('Invalid place XML');
+  const city = parser.parse(fragment).grad;
+  if (city?.['@_ime']?.toUpperCase() !== name || !city.dan || city.grad) {
+    throw Error('Invalid place data');
+  }
+  const hours: Hour[] = [];
+  const later: Hour[] = [];
+  let run: number | undefined;
+  for (const row of Array.isArray(city.dan) ? city.dan : [city.dan]) {
+    // Keep every published time through day seven, without synthesising missing hours.
+    if (!/^\d{1,3}$/.test(row?.['@_leadtime'])) continue;
+    const lead = Number(row['@_leadtime']);
+    if (lead < 1 || lead > 168) continue;
+    const coarse = lead > 72;
+    let at: number;
+    try {
+      at = measurement(row['@_datum'], row['@_sat']);
+    } catch (error) {
+      if (coarse) continue;
+      throw error;
+    }
+    run ??= at - lead * HOUR;
+    const expected = run + lead * HOUR;
+    // The repeated Croatian autumn 02:00 is uniquely identified by its model lead.
+    if (
+      at + HOUR === expected &&
+      row['@_sat'] === '02' &&
+      measurement(row['@_datum'], '03') === at + 2 * HOUR
+    )
+      at = expected;
+    const previous = later[later.length - 1] ?? hours[hours.length - 1];
+    if (at !== expected || at <= (previous?.at ?? 0)) {
+      // A bad outlook row must not invalidate an otherwise usable hourly forecast.
+      if (coarse) continue;
+      throw Error('Invalid meteogram sequence');
+    }
+    if (!/^[+-]?\d+(?:\.\d+)?$/.test(row.t_2m)) continue;
+    const temp = Number(row.t_2m);
+    if (temp < -95 || temp > 65) continue;
+    const hour: Hour = { at, temp };
+    const symbol = /^(\d{1,2})(n?)$/.exec(row.simbol);
+    if (symbol && +symbol[1] >= 1 && +symbol[1] <= 42) {
+      hour.code = +symbol[1];
+      hour.night = symbol[2] === 'n';
+    }
+    if (/^\d{1,3}$/.test(row.vjerojatnost) && +row.vjerojatnost <= 100) {
+      hour.probability = +row.vjerojatnost;
+    }
+    // The number encodes a category of wind strength, not a velocity in m/s.
+    const wind = /^(?:((?:N|S)?[EW]|N|S)[1-4]|(C)0)$/.exec(row.vjetar);
+    if (wind) hour.direction = wind[1] || wind[2];
+    if (coarse) later.push(hour);
+    else hours.push(hour);
+  }
+  if (!hours.length) throw Error('Missing valid hours');
+  return { issued: feed.issued, hours, later };
+}
+
+// Yield between small batches so opening the radar never has to wait for
+// every city to parse. Cancellation leaves the shared XML download intact.
+async function mapSamples(feed: Feed, places: MapPlace[], time: number, signal?: AbortSignal) {
+  const wanted = new Map(places.map((place) => [place.name.toUpperCase(), place]));
+  const result: MapForecast = { issued: feed.issued, places: [] };
+  const until = time + 72 * HOUR;
+  let batch = 0;
+  let started = 0;
+  for (const match of locations(feed)) {
+    if (batch >= 2 || Date.now() - started >= 6) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      started = Date.now();
+      batch = 0;
+    }
+    if (signal?.aborted) return;
+    const place = wanted.get(match.name);
+    if (!place) continue;
+    batch++;
+    wanted.delete(match.name);
+    try {
+      const location = parseFragment(feed, match);
+      const hours = location.hours.concat(location.later).filter((h) => h.at > time && h.at <= until);
+      if (hours.length) result.places.push({ ...place, hours });
+    } catch {
+      // Discard a malformed location independently of the rest of the map.
+    }
+    if (!wanted.size) break;
+  }
+  return result.places.length ? result : undefined;
 }
 
 interface Persistence {
@@ -231,11 +297,7 @@ export function hourlyClient(
     }
   }
 
-  async function load(
-    place: string,
-    force = false,
-    onCached?: (result: Hourly) => void,
-  ): Promise<Hourly> {
+  async function load(place: string, force = false, onCached?: (result: Hourly) => void): Promise<Hourly> {
     if (!memory.has(place) && !missing.has(place)) {
       try {
         const raw = await storage.getItem(key(place));
@@ -249,15 +311,8 @@ export function hourlyClient(
     }
     const prior = memory.get(place);
     if (prior) onCached?.(view(place, true));
-    if (force || now() >= refreshAt || pending) {
-      await (pending ??= fetchFeed().finally(() => {
-        pending = undefined;
-      }));
-    }
-    if (
-      feed &&
-      (!prior || prior.issued !== feed.issued || (!prior.later.length && !checked.has(place)))
-    ) {
+    await ensureFeed(force);
+    if (feed && (!prior || prior.issued !== feed.issued || (!prior.later.length && !checked.has(place)))) {
       if (missing.has(place)) return { ...view(place), failed: !!prior || failed };
       try {
         if (prior && prior.issued > feed.issued) throw Error('Older forecast');
@@ -276,5 +331,28 @@ export function hourlyClient(
     }
     return view(place);
   }
-  return { load, view };
+  function ensureFeed(force = false) {
+    if (!force && now() < refreshAt) return pending;
+    return (pending ??= fetchFeed().finally(() => {
+      pending = undefined;
+    }));
+  }
+
+  async function loadMap(
+    places: MapPlace[],
+    signal?: AbortSignal,
+    previous?: MapForecast,
+  ): Promise<MapForecast | undefined> {
+    if (!places.length || signal?.aborted) return;
+    await ensureFeed();
+    const time = now();
+    const source = feed;
+    if (!source || source.issued < time - 12 * HOUR || source.issued > time + 300_000 || signal?.aborted)
+      return;
+    if (previous?.issued === source.issued) return previous;
+    const result = await mapSamples(source, places, time, signal);
+    if (source.issued === feed?.issued && source.issued >= now() - 12 * HOUR && !signal?.aborted)
+      return result;
+  }
+  return { load, view, loadMap };
 }

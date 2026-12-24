@@ -66,6 +66,7 @@ function observations(root: Row, eu: boolean): FeedData {
     const name = field(city.GradIme)?.replace('NP Plitvi�ka jezera', 'NP Plitvička jezera');
     if (!name || !city.Podatci) continue;
     const d = row(city.Podatci);
+    const symbol = /^(\d{1,2})(n?)$/.exec(str(d.VrijemeZnak));
     stations.push({
       name, eu, at, stale: false,
       lat: number(city.Lat, -90, 90), lon: number(city.Lon, -180, 180),
@@ -76,6 +77,7 @@ function observations(root: Row, eu: boolean): FeedData {
       pressureAtStation: str(d.Tlak).endsWith('*'),
       wind: number(d.VjetarBrzina, 0, 150), direction: field(d.VjetarSmjer),
       condition: field(d.Vrijeme),
+      night: symbol && +symbol[1] >= 1 && +symbol[1] <= 42 ? symbol[2] === 'n' : undefined,
     });
   }
   if (!stations.length) throw Error('No stations');

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   forecastPlace,
   hourlyClient,
+  mapPlaces,
   meteogramUrl,
   parsePlace,
   readMeteogram,
@@ -284,4 +285,98 @@ test('sparse forecast offsets follow elapsed time across both Zagreb clock chang
     assert.equal(parsed.later[0].at, Date.parse(expected));
     assert.equal(parsed.later[0].at - parsed.hours[0].at, 72 * hour);
   }
+});
+
+test('radar only maps distinct Croatian model places with fresh, valid station coordinates', () => {
+  const base = { name: place, lat: 45.822, lon: 16.034, stale: false, eu: false, at: now };
+  const places = mapPlaces([
+    base,
+    { ...base },
+    { ...base, name: 'Pula-aerodrom', lat: 44.896, lon: 13.932 },
+    { ...base, eu: true, name: 'Foreign' },
+    { ...base, stale: true, name: 'Old' },
+    { ...base, lat: NaN, name: 'Invalid' },
+    { ...base, lon: undefined, name: 'Missing' },
+    { ...base, lat: 0, lon: 0, name: 'Origin' },
+  ]);
+  assert.deepEqual(places, [
+    { name: place, lat: 45.822, lon: 16.034 },
+    { name: 'Zračna luka Pula', lat: 44.896, lon: 13.932 },
+  ]);
+  assert.equal(
+    mapPlaces(Array.from({ length: 140 }, (_, i) => ({ ...base, name: String(i) }))).length,
+    128,
+  );
+});
+
+test('one shared download, no map writes, valid hourly times and no stale or cancelled results', async () => {
+  const disk = storage();
+  let requests = 0;
+  let time = now;
+  const xml = source.replace(
+    '</sedamdana>',
+    town('MALFORMED', slot('07', 6) + slot('10', 7)) + town('RIJEKA', slot('07', 6)) + '</sedamdana>',
+  );
+  const client = hourlyClient(
+    disk,
+    false,
+    async () => {
+      requests++;
+      return new Response(xml);
+    },
+    () => time,
+  );
+  const targets = [place, 'Zračna luka Pula', 'Pula', 'Rijeka', 'Malformed'].map((name) => ({
+    name,
+    lat: 45,
+    lon: 16,
+  }));
+  assert.equal(await client.loadMap([]), undefined);
+  assert.equal(requests, 0);
+  const [active, mapped] = await Promise.all([client.load(place), client.loadMap(targets)]);
+  assert.equal(requests, 1);
+  assert.equal(mapped?.issued, active.issued);
+  assert.deepEqual(
+    mapped?.places.map((p) => p.name),
+    [place, 'Zračna luka Pula', 'Rijeka'],
+  );
+  assert.deepEqual(
+    mapped?.places[0].hours,
+    active.samples.filter((h) => h.at > time && h.at <= time + 72 * hour),
+  );
+  assert.equal(mapped?.places[0].hours[0].night, true);
+  assert.equal(mapped?.places[0].hours[1].probability, 80);
+  assert.equal(mapped?.places[0].hours[1].direction, 'C');
+  assert.equal(disk.values.size, 1);
+  assert.deepEqual(client.view('Rijeka').hours, []);
+  assert.equal(await client.loadMap(targets, undefined, mapped), mapped);
+  const controller = new AbortController();
+  const cancelled = client.loadMap(targets, controller.signal);
+  setTimeout(() => controller.abort(), 0);
+  assert.equal(await cancelled, undefined);
+  assert.equal(requests, 1);
+  time += 12 * hour;
+  assert.equal(await client.loadMap(targets, undefined, mapped), undefined);
+});
+
+test('radar stops at the 72nd upcoming hour, independently of the shorter home strip', async () => {
+  const rows = Array.from({ length: 85 }, (_, i) => {
+    const local = i + 2;
+    const day = String(24 + Math.floor(local / 24)) + '.12.2026.';
+    return slot(String(local % 24).padStart(2, '0'), i + 1).replace(date, day);
+  }).join('');
+  const xml = header + town('ZAGREB-MAKSIMIR', rows) + '</sedamdana>';
+  const disk = storage();
+  const later = now + 5 * hour;
+  const client = hourlyClient(
+    disk,
+    true,
+    async () => new Response(xml),
+    () => later,
+  );
+  const data = await client.loadMap([{ name: place, lat: 45.82, lon: 16.03 }]);
+  const hours = data!.places[0].hours;
+  assert.equal(hours.length, 72);
+  assert.ok(hours.every((h, i) => h.at === (Math.floor(later / hour) + i + 1) * hour));
+  assert.equal(disk.values.size, 0);
 });

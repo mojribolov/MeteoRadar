@@ -12,6 +12,8 @@ export interface Station {
   stale: boolean;
   temp?: number;
   condition?: string;
+  /** DHMZ station symbol suffix at the time of the observation. */
+  night?: boolean;
   humidity?: number;
   pressure?: number;
   pressureAtStation?: boolean;

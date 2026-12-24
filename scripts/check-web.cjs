@@ -121,7 +121,14 @@ async function main() {
     await text('Source unreachable');
     await text('Zagreb-Maksimir');
     await hourly.first().waitFor();
-    console.log('Radar zoom, narrow screen, persistence and offline cache passed');
+    await page.reload();
+    await text('Nearest station · Zagreb-Maksimir');
+    const seventh = page.getByTestId('forecast-day-6');
+    await seventh.getByText(/\*$/).waitFor();
+    await seventh.click();
+    await text('DHMZ · model updated');
+    await text('The range covers the times shown');
+    console.log('Radar zoom, narrow screen and seven-day forecast after an offline restart passed');
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await text('Mjerenja nisu dostupna');

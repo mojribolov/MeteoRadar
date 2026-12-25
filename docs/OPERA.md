@@ -2,6 +2,10 @@
 
 Dana 23. prosinca 2026. provjereni su javni [ORD API](https://eumetnet.github.io/openradardata-documentation/2-ORD-API-discovering-and-accessing-data/) i jedna stvarna datoteka OPERA NIMBUS. Slijedi zapis o izvornoj provjeri ODIM-a i o GeoTIFF-u koji aplikacija koristi od 0.3.0.
 
+## Povratak na zadnje mjerenje u 0.8.0
+
+Tipka **Sada** prikazuje sat zadnjeg dostupnog opažanja. Ako je starije od 45 minuta, oznaka se mijenja u **Radar** i zadržava se obavijest o zastarjelosti. Trokut iznad trake prikazuje termin zadnjeg mjerenja kada je uključen u trenutačni prikaz. Povratak iz povijesti ili prognoze pauzira animaciju i zadržava položaj karte i prozirnost. Ako nema dostupnog mjerenja, prikazuje se poruka o nedostupnosti. U tom slučaju aplikacija ne postavlja budući termin kao trenutno stanje.
+
 ## Slojevi i vremenska traka od 0.5.0
 
 - **Sada** prikazuje do dva sata posljednjih mjerenja OPERA i dostupne buduće termine unutar sljedeća dva sata. **−24 h** traži katalog za posljednja 24 sata. Odabir 30 minuta kreće od zadnje snimke prema starijima i preskače termine koji nedostaju. Kartica svakog dana grupira samo buduće termine prema vremenu u Zagrebu. Razmak na traci predstavlja po jedan raspoloživi kadar. Mjerenje i prognoza imaju različite jedinice i korake.

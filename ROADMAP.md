@@ -1,4 +1,4 @@
-# Sljedeći koraci
+# Rašo Weather · sljedeći koraci
 
 ## Copernicus 2026 nakon lokalne provjere Pule
 
@@ -13,7 +13,8 @@
 - Za **Prognozu 4×2** i **Pregled 4×4** provjeriti stane li sedam ikona, uključujući temperature ispod nule, stupnjeve Fahrenheita i duga imena postaja. Provjeriti da nema starog donjeg retka i da se vidi upozorenje kad mjerenje zastari.
 - Provjeriti pokrivenost postaja bez odgovarajućeg meteograma. Prije povezivanja dvaju različitih naziva potvrditi identitet mjesta u izvoru. U slučaju nedostupnog dana ostaviti prazninu na grafikonu.
 
-- Nadograditi 0.6.0 na 0.7.0 bez uklanjanja aplikacije. Provjeriti da su odabrana postaja, jezik i postavke widgeta zadržani.
+- Instalirati Rašo Weather uz MeteoRadar i potvrditi da svaki widget otvara svoju aplikaciju. Provjeriti prikaz nove ikone i naziva sa slovom š. Ispitati upotrebu bočnog izbornika za promjenu omiljene postaje.
+- Usporediti satne vjerojatnosti s DHMZ-om te na zaslonu uređaja provjeriti ikone kod dugih naziva i povećanog fonta.
 - Pomaknuti prognozu preko ponoći. Provjeriti datum, detalje sata i odvojeni prikaz regionalne prognoze, uključujući tamnu temu i povećani font. Provjeriti pauzu i nastavak radara prije i nakon promjene orijentacije. Prelaskom na puni zaslon na Androidu GIF može krenuti od prvog kadra.
 - Za postaje bez meteograma zadržati jasnu poruku. Ako se proširi pretraga na mjesta bez meteorološke postaje, odvojiti lokaciju modela od mjesta mjerenja.
 - Instalirati testni APK na Xiaomi 15 Ultra. Provjeriti obje teme, četiri kartice i povratak iz postavki nakon odbijene ili približne lokacije.
@@ -27,7 +28,7 @@
 U 0.3.0 ugrađena je [OPERA](docs/OPERA.md) s Leafletom. Na Xiaomi uređaju provjeriti povećavanje s dva prsta, pomicanje tijekom animacije, vremensku traku, okretanje zaslona te brzinu prve reprodukcije preko mobilne mreže. Provjeriti da zatvaranje karte prekida dohvat i da se DHMZ GIF može ponovno otvoriti bez veze.
 
 - Mjeriti potrošnju radne memorije pri prikazu cijele Europe. Razmotriti manje pregledne razine COG-a za udaljena mjerila nakon provjere načina uzorkovanja i kvalitete.
-- U 0.7.0 na Xiaomi 15 Ultra usporediti Pulu na razinama 8, 11 i 13 sa širom slikom Istre i Hrvatske. Usporediti satelitsku, standardnu i tamnu podlogu. Nakon promjene podloge provjeriti postaju, vremensku traku, boje oborina, prozirnost i spremljeni odabir nakon izlaska. Ponoviti uz uključenu štednju podataka i izmjeriti mrežni promet na stvarnom WebViewu.
+- U 0.8.0 na Xiaomi 15 Ultra usporediti Pulu na razinama 8, 11 i 13 sa širom slikom Istre i Hrvatske. Usporediti satelitsku, standardnu i tamnu podlogu. Nakon promjene podloge provjeriti postaju, vremensku traku, boje oborina, prozirnost i spremljeni odabir nakon izlaska. Ponoviti uz uključenu štednju podataka i izmjeriti mrežni promet na stvarnom WebViewu.
 - Prije šire distribucije provjeriti promet prema javnim servisima EOX i OSM. Za novije snimke ili Esri ponovno provjeriti prava, naplatu i odobrenje vlasnika. Za eventualni prelazak na izvorni MapLibre zadržati razdvojen dohvat OPERA-e, oznake nedostupnosti i ispravnu atribuciju.
 - U 0.5.0 provjeriti prijelaz s OPERA-e na DWD ICON-EU preko ponoći. Mjeriti koliko traje dohvat kadra na mobilnoj mreži i koliko često izvor privremeno odbija zahtjev. Provjeriti prikaz satelita i izbor standardne karte u slojevima.
 

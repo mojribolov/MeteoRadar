@@ -1,7 +1,9 @@
-# Razvoj MeteoRadara
+# Razvoj aplikacije Rašo Weather
 
 Komuniciraj na hrvatskom. Prije izmjena pregledaj aktivnu granu, git status, README.md, ROADMAP.md i docs/SOURCES.md. Sačuvaj tuđe izmjene.
 
+- Od verzije 0.8.0 naziv je Rašo Weather, Android paket i iOS identifikator su `hr.rasodigital.rasoweather`, a poveznice widgeta koriste `rasoweather://`. Ne preusmjeravaj poveznice stare aplikacije. U mrežnim zaglavljima koristi ASCII naziv RasoWeather, a u korisničkom sučelju zadrži š. GitHub repozitorij zove se MeteoRadar.
+- Satne kartice koriste isti meteogram. U prikazu oborine odvoji nedostajuću vrijednost od 0 %. Ne preračunavaj satnu vjerojatnost u milimetre. Kod vjetra strelica pokazuje kamo puše, tekst opisuje odakle dolazi.
 - Aplikacija je React Native s Expom i TypeScriptom. App.tsx upravlja odabirom postaje, dozvolom, temom i navigacijom. Komponente su u src/ui, a izvori i validacija u src/data. Modul src/radar odvojen je od XML-a.
 - Podaci su iz DHMZ-a, a interaktivna karta koristi EUMETNET OPERA, DWD, EUMETSAT, EOxCloudless 2025, NASA GIBS i OpenStreetMap. Sačuvaj atribuciju, stvarno vrijeme mjerenja, cjelovitu legendu i naziv postaje. Razlikuj izmjereno, prognozirano, zastarjelo i nepoznato. Praznu vrijednost nikad ne pretvaraj u nulu.
 - Pri izmjeni izvora provjeri izvorne datoteke, vremenske zone i uvjete uporabe. Uskladi src/data, scripts/dhmz.cjs, Kotlin u plugins/widgets i testove. Važeća regija prognoze ne određuje područje CAP upozorenja.

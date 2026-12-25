@@ -1,5 +1,13 @@
 # Povijest izmjena
 
+## Rašo Weather 0.8.0, testna verzija od 25. prosinca 2026.
+
+- Vlastiti naziv, ikona i zaseban paket omogućuju usporednu instalaciju s MeteoRadarom. Izvorni identifikator postaje i vrijeme mjerenja ostaju uz korisnikov odabir.
+- Početni zaslon ima ilustrirani krajolik prilagođen vremenu i dobu dana te odvojene kartice za satnu prognozu, vjerojatnost oborine i smjer vjetra. Izbornik prikazuje omiljene postaje, temperaturu i vrijeme mjerenja.
+- Na vremenskoj traci označen je zadnji radarski termin. Tipka za povratak na zadnje mjerenje dostupna je i pri pregledu satelita, povijesti i modela.
+- Svih šest widgeta ima novi izgled i odvojene poveznice za otvaranje aplikacije. Pri postavljanju se može pregledati odabrana tema, prozirnost i raspored prognoze.
+- Postojeći izvori vremena i uvjeti korištenja satelitske podloge EOX 2025 ostaju isti.
+
 ## 0.7.0, testna verzija od 24. prosinca 2026.
 
 - Satelitska karta učitava mozaik EOX 2025. Godina, atribucija i uvjeti dostupni su na karti i u postavkama. Izdanje je za nekomercijalno testiranje.

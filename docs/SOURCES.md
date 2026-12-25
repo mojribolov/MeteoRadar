@@ -2,9 +2,13 @@
 
 **Izvor: DHMZ, Državni hidrometeorološki zavod.** Prvih deset XML datoteka i animirani GIF provjereni su 23. prosinca 2026. oko 10.58 po zagrebačkom vremenu. Ponovljena provjera 24. prosinca uključila je i XML s meteogramima. Svih dvanaest adresa odgovorilo je s HTTP 200. Brojevi ispod opisuju tu provjeru i mogu se promijeniti.
 
+## Prikaz satnih podataka od 0.8.0
+
+Kartice na početnom zaslonu koriste isti DHMZ meteogram. `vjerojatnost` je postotak od 0 do 100. Crtica označava nedostupnu vrijednost. Iz `vjetar` se prikazuju smjer i tišina, bez pretvaranja kategorije u brzinu. Prikaz krajolika ilustracija je uvjeta na postaji. Radarske snimke imaju vlastito vrijeme i izvor.
+
 ## Dozvole i radar
 
-[Službeni katalog XML podataka](https://meteo.hr/proizvodi.php?section=podaci&param=xml_korisnici) dopušta izravan pristup i preuzimanje navedenih XML datoteka uz navođenje DHMZ-a. Katalog upućuje na [Otvorenu dozvolu RH](https://data.gov.hr/otvorena-dozvola). MeteoRadar parsira službene vrijednosti, povezuje ih po nazivu postaje, preračunava mjerne jedinice te skraćuje opise i prevodi dio sučelja. DHMZ nije autor aplikacije.
+[Službeni katalog XML podataka](https://meteo.hr/proizvodi.php?section=podaci&param=xml_korisnici) dopušta izravan pristup i preuzimanje navedenih XML datoteka uz navođenje DHMZ-a. Katalog upućuje na [Otvorenu dozvolu RH](https://data.gov.hr/otvorena-dozvola). Rašo Weather parsira službene vrijednosti, povezuje ih po nazivu postaje, preračunava mjerne jedinice te skraćuje opise i prevodi dio sučelja. DHMZ nije autor aplikacije.
 
 GIF nije posebno naveden u katalogu XML-a. [Opći uvjeti DHMZ-a](https://meteo.hr/o_nama.php?section=naslovnica&param=uvjeti) dopuštaju ponovnu uporabu objavljenih podataka i informacija uz obveznu oznaku „Izvor: DHMZ”. Na toj stranici nema zasebne odredbe o GIF-u. Zadržati izvorni prikaz, legendu, vrijeme i atribuciju. Prije eventualne javne distribucije preko vlastitog poslužitelja ponovno provjeriti uvjete za slike i način preuzimanja.
 
@@ -16,7 +20,7 @@ GIF nije posebno naveden u katalogu XML-a. [Opći uvjeti DHMZ-a](https://meteo.h
 | --- | --- |
 | Satelitska podloga | [EOxCloudless 2025](https://cloudless.eox.at/) iz snimaka Sentinel-2. Statičan mozaik, bez trenutačne naoblake. Do razine 9 granice iz [NASA Worldview / GIBS](https://www.earthdata.nasa.gov/data/tools/worldview), Reference Features na temelju OSM-a. |
 | Standardna i tamna podloga | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Tamna inačica mijenja boje istih pločica samo u prikazu. |
-| Mjerenje | EUMETNET OPERA pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). MeteoRadar mijenja projekciju, izrezuje vidljivo područje i boji slike prema mm/h. Do 24 sata dostupne povijesti. |
+| Mjerenje | EUMETNET OPERA pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rašo Weather mijenja projekciju, izrezuje vidljivo područje i boji slike prema mm/h. Do 24 sata dostupne povijesti. |
 | Prognoza oborina | [Deutscher Wetterdienst](https://www.dwd.de/copyright), ICON-EU TOTPREC01H pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Količina u mm tijekom sata koji završava odabranim terminom. Prikaz grupira izvorne razrede i mijenja boje. |
 | Satelit | [EUMETSAT](https://www.eumetsat.int/) preko DWD-a. Točno određeni otvoreni trosatni proizvod Meteosat RGB/IR iz kataloga WMS. Aplikacija traži izrez za odabrani termin i mijenja prozirnost. |
 | Vrijeme u gradovima | DHMZ, izvorno vrijeme hrvatske postaje prikazano je zasebno. Za prognozu se vežu samo termini meteograma koji se podudaraju s odabranim satom. Lokacija na karti je postaja koja predstavlja odgovarajuće mjesto. Za buduće sate vjetar ima smjer bez brzine. |

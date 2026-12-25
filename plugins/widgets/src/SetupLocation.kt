@@ -1,4 +1,4 @@
-package hr.rasodigital.meteoradar.widgets
+package hr.rasodigital.rasoweather.widgets
 
 import android.annotation.SuppressLint
 import android.content.Context

@@ -1,4 +1,4 @@
-package hr.rasodigital.meteoradar.widgets
+package hr.rasodigital.rasoweather.widgets
 
 import java.io.InputStream
 import java.io.Reader
@@ -194,7 +194,7 @@ internal fun downloadWeek(stations: Set<String>): Data {
         conn.connectTimeout = 6500
         conn.readTimeout = 15000
         conn.useCaches = false
-        conn.setRequestProperty("User-Agent", "MeteoRadar/0.7.0 (Android widget)")
+        conn.setRequestProperty("User-Agent", "RasoWeather/0.8.0 (Android widget; github.com/mojribolov/MeteoRadar)")
         conn.setRequestProperty("Accept-Encoding", "gzip")
         require(conn.responseCode == 200 && conn.contentLength <= WEEK_LIMIT)
         conn.inputStream.buffered().use { body ->

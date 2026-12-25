@@ -23,7 +23,9 @@ export const WeatherIcon = memo(function WeatherIcon({
   const cloud = partly || kind !== 'sun';
   if (kind === 'neutral' && !partly)
     return (
-      <View style={{ width: size, height: size * 0.82, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{ width: size, height: size * 0.82, alignItems: 'center', justifyContent: 'center' }}
+      >
         <Svg width={size * 0.45} height={size * 0.45} viewBox="0 0 20 20">
           <Path d="M4 10h12" stroke="#99b7c8" strokeWidth="2" strokeLinecap="round" />
         </Svg>
@@ -102,8 +104,27 @@ const stars = Array.from({ length: 60 }, (_, i) => (
   />
 ));
 const streaks = Array.from({ length: 32 }, (_, i) => (
-  <Path key={i} d={`M${(i * 37) % 406} ${(i * i * 17) % 310}l-4 12`} stroke="#bfe7ff" opacity={0.17} />
+  <Path
+    key={i}
+    d={`M${(i * 37) % 406} ${(i * i * 17) % 310}l-4 12`}
+    stroke="#bfe7ff"
+    opacity={0.17}
+  />
 ));
+const pines = Array.from({ length: 36 }, (_, i) => {
+  const right = i > 15;
+  const x = right ? 326 + (i - 16) * 4 : i * 4 - 2;
+  const h = 12 + ((i * 13) % 18) + (right ? i - 16 : 14 - i);
+  const y = right ? 75 - (i - 16) * 1.3 : 65 + i * 1.6;
+  return (
+    <Path
+      key={i}
+      transform={`translate(${x} ${y}) scale(${h / 30})`}
+      d="M0-30l-4 12h2l-5 9h3l-5 10H9L4-9H7L2-18H4Z"
+      fill="#0b263e"
+    />
+  );
+});
 export const Sky = memo(function Sky({ night, desc }: { night: boolean; desc?: string }) {
   const kind = sky(desc?.toLowerCase()),
     rain = kind === 'rain' || kind === 'storm';
@@ -143,29 +164,83 @@ export const Sky = memo(function Sky({ night, desc }: { night: boolean; desc?: s
       animation.stop();
     };
   }, [move]);
-  const start = night ? '#081d37' : rain ? '#18324b' : kind === 'sun' ? '#0c5682' : '#163b60';
+  const cloudy = kind === 'cloud' || kind === 'fog';
+  const twilight = night ? '#0d2147' : rain ? '#244668' : cloudy ? '#23537b' : '#0a609f';
+  const glow = night ? '#294d73' : rain ? '#8bb2c8' : cloudy ? '#add3e1' : '#7be1fb';
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
       <LinearGradient
         style={StyleSheet.absoluteFill}
-        colors={[start, night ? '#123453' : rain ? '#254760' : '#175478', '#123952']}
-        locations={[0, 0.58, 1]}
+        colors={['#0a1c32', twilight, glow, '#123354']}
+        locations={[0, 0.28, 0.74, 1]}
       />
       <Animated.View
         style={[
           StyleSheet.absoluteFill,
           {
-            opacity: move.interpolate({ inputRange: [0, 1], outputRange: [0.58, 1] }),
-            transform: [{ translateX: move.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }],
+            opacity: move.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }),
+            transform: [
+              { translateX: move.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) },
+            ],
           },
         ]}
       >
-        <Svg width="100%" height="100%" viewBox="0 0 390 435" preserveAspectRatio="none">
-          {rain ? streaks : night || kind === 'snow' ? stars : null}
-          <Path d="M-10 217C179 238 150 56 410 43L410 0H-10Z" fill="#83d8ff" opacity={0.036} />
-          <Path d="M-10 245C179 247 150 84 410 71L410 0H-10Z" fill="#83d8ff" opacity={0.032} />
+        <Svg width="106%" height="100%" viewBox="0 0 414 300" preserveAspectRatio="none">
+          {night && !rain && !cloudy && stars}
+          <G fill="#ecf7ff" opacity={rain || cloudy ? 0.21 : 0.12}>
+            <Path d="M92 117q11-10 43-9q16-14 40-7q13-19 44-12q24-18 50-7q21-13 39 5l103 8v22Z" />
+            <Path d="M55 150q10-6 28-5q15-9 43-5q40-5 72 3l44 7Z" />
+            <Path d="M296 57q30-2 35-10q23-3 32 0q28-16 56-7v19Z" />
+            <Path d="M160 177q25-12 71-9q32-8 61-2q29-8 56 1q26-7 71-2v11Z" />
+          </G>
+          {rain ? streaks : kind === 'snow' ? stars : null}
         </Svg>
       </Animated.View>
+      <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 123 }}>
+        <Svg width="100%" height="100%" viewBox="0 0 400 123" preserveAspectRatio="none">
+          <Path
+            d="M0 57L31 48L78 62L125 41L161 52L193 40L216 35L235 23L248 30L277 8L289 13L301 6L345 36L375 19L400 26V128H0Z"
+            fill={night ? '#355782' : '#779bb1'}
+          />
+          <Path
+            d="M254 26L277 8L289 13L301 6L327 24L304 15L298 26L294 17L284 24L276 14Z"
+            fill="#e1f4ff"
+            opacity={night ? 0.33 : 0.66}
+          />
+          <Path
+            d="M0 55L71 33L87 29L123 47L156 56L173 51L194 56L252 38L264 41L289 32L307 39L323 36L353 44L400 29V128H0Z"
+            fill="#345e80"
+          />
+          <Path
+            d="M0 43Q29 36 66 44L118 66Q166 81 206 63L255 51Q276 48 321 27L345 24L370 13L400 9V128H0Z"
+            fill="#254965"
+          />
+          <Path d="M0 78Q45 57 108 69T203 71Q278 64 312 55T400 42V128H0Z" fill="#74a7bc" />
+          <Path
+            d="M119 77L234 73L170 79M245 66l41-4-16 4M192 86l57-6-21 6"
+            fill="#e2f5fa"
+            opacity={0.75}
+          />
+          <Path
+            d="M0 24Q49 50 91 61L166 76L109 78L79 88L0 105M400 27Q362 44 311 60L258 77L301 79L400 84"
+            fill="#11354f"
+          />
+          <Path d="M0 56Q48 62 100 87L169 96L240 90L290 76Q330 60 400 48V125H0Z" fill="#0b263e" />
+          {pines}
+        </Svg>
+      </View>
+      <LinearGradient
+        style={StyleSheet.absoluteFill}
+        start={{ x: 0, y: 0.45 }}
+        end={{ x: 1, y: 0.55 }}
+        colors={['#092344d9', '#09234490', '#09234410', 'transparent']}
+        locations={[0, 0.32, 0.65, 1]}
+      />
+      <LinearGradient
+        style={StyleSheet.absoluteFill}
+        colors={['transparent', '#0a1c3277', '#0a1c32']}
+        locations={[0.64, 0.8, 1]}
+      />
     </View>
   );
 });

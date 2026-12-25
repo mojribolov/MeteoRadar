@@ -1,4 +1,4 @@
-package hr.rasodigital.meteoradar.widgets
+package hr.rasodigital.rasoweather.widgets
 
 // No Android runtime required. Two copies of the same provider must not share
 // selections, even if Android remaps both widget IDs in one restore operation.

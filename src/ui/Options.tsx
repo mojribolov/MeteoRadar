@@ -260,8 +260,8 @@ export function Settings({
         <Heading Icon={Smartphone}>{hr ? 'Android widgeti' : 'Android widgets'}</Heading>
         <T regular color={c.muted}>
           {hr
-            ? 'Na početnom zaslonu mobitela zadrži prst na praznom prostoru. Odaberi Widgeti pa MeteoRadar. Kod widgeta s prognozom odaberi 4 ili 7 dana. Animirane ikone možeš isključiti za svaki widget posebno.'
-            : 'Touch and hold an empty spot on your home screen. Choose Widgets, then MeteoRadar. Choose 4 or 7 days for widgets with a forecast. You can disable animation for each widget.'}
+            ? 'Na početnom zaslonu mobitela zadrži prst na praznom prostoru. Odaberi Widgeti pa Rašo Weather. Kod widgeta s prognozom odaberi 4 ili 7 dana. Animirane ikone možeš isključiti za svaki widget posebno.'
+            : 'Touch and hold an empty spot on your home screen. Choose Widgets, then Rašo Weather. Choose 4 or 7 days for widgets with a forecast. You can disable animation for each widget.'}
         </T>
       </Card>
       {!!failed.length && (
@@ -271,7 +271,7 @@ export function Settings({
         </Card>
       )}
       <Card>
-        <Heading Icon={CloudSun}>MeteoRadar · 0.7.0</Heading>
+        <Heading Icon={CloudSun}>Rašo Weather · 0.8.0</Heading>
         <T regular color={c.muted}>
           {hr
             ? 'Neovisna aplikacija. Za službena upozorenja provjeri meteo.hr.'

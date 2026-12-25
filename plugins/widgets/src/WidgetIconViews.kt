@@ -1,10 +1,10 @@
-package hr.rasodigital.meteoradar.widgets
+package hr.rasodigital.rasoweather.widgets
 
 import android.content.Context
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.RemoteViews
-import hr.rasodigital.meteoradar.R
+import hr.rasodigital.rasoweather.R
 
 // Pick a separate layout when motion is disabled. A hidden ViewFlipper would
 // otherwise keep its handler attached even behind a static image.

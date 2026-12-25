@@ -1,4 +1,4 @@
-package hr.rasodigital.meteoradar.widgets
+package hr.rasodigital.rasoweather.widgets
 
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
@@ -79,7 +79,7 @@ class WidgetSetup : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#091E32"))
+            setBackgroundColor(Color.parseColor("#0A1C32"))
             setOnApplyWindowInsetsListener { view, insets ->
                 @Suppress("DEPRECATION")
                 view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
@@ -102,7 +102,7 @@ class WidgetSetup : Activity() {
         fun label(value: String, margin: Int = 15) = TextView(this).apply {
             text = value
             textSize = 14f
-            setTextColor(Color.parseColor("#BBD9ED"))
+            setTextColor(Color.parseColor("#C6DFF1"))
             attach(this, margin)
         }
         fun button(title: String) = Button(this).apply {
@@ -113,7 +113,7 @@ class WidgetSetup : Activity() {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             minHeight = px(48)
-            background = panel("#143B56")
+            background = panel("#122F4C")
             setPadding(px(16), px(10), px(16), px(10))
         }
         fun picker(title: String, values: List<String>, index: Int, onChoice: (String) -> Unit = {}): Button {
@@ -136,12 +136,12 @@ class WidgetSetup : Activity() {
             }
         }
 
-        label("MeteoRadar", 0).apply {
-            textSize = 23f
+        label("Rašo Weather", 0).apply {
+            textSize = 24f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(Color.WHITE)
             val icon = applicationInfo.loadIcon(packageManager)
-            icon.setBounds(0, 0, px(34), px(34))
+            icon.setBounds(0, 0, px(38), px(38))
             setCompoundDrawables(icon, null, null, null)
             compoundDrawablePadding = px(10)
         }
@@ -152,9 +152,12 @@ class WidgetSetup : Activity() {
             selected = name
             showStatus(t("Ručni odabir", "Manual selection"))
         }
-        status = label("", 8).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        status = label("", 8).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setTextColor(Color.parseColor("#80DFFF"))
+        }
         locate = button(t("Odaberi po lokaciji", "Use my location")).apply {
-            background = panel("#0E5871")
+            background = panel("#185180")
             setOnClickListener {
                 pendingLookup = true
                 findStation(explicit = true)
@@ -163,11 +166,16 @@ class WidgetSetup : Activity() {
         }
         if (radar) label(t("Radar prikazuje cijelu Hrvatsku. Dodir naziva postaje otvara lokalna mjerenja.",
             "The radar covers Croatia. Tap the station name for local observations."))
+        val preview = SetupPreview(this, kind)
+        fun refreshPreview() {
+            if (!::theme.isInitialized || !::transparency.isInitialized) return
+            preview.display(kind.days && forecastLength.tag == 0, theme.tag as Int, transparency.progress)
+        }
         if (kind.days) {
             val stored = preferences.getInt("$id.days", DEFAULT_DAYS)
             val days = widgetDays(state?.getInt("days", stored) ?: stored)
             forecastLength = picker(t("Trajanje prognoze", "Forecast length"),
-                listOf(t("4 dana", "4 days"), t("7 dana", "7 days")), if (days == 4) 0 else 1)
+                listOf(t("4 dana", "4 days"), t("7 dana", "7 days")), if (days == 4) 0 else 1) { refreshPreview() }
             label(t("Za oba prikaza dodaj ovaj widget dvaput i odaberi različit broj dana.",
                 "For both views, add this widget twice and select a different number of days for each."), 6)
         }
@@ -179,32 +187,29 @@ class WidgetSetup : Activity() {
                 setTextColor(Color.WHITE)
                 minHeight = px(48)
                 setPadding(px(16), px(8), px(16), px(8))
-                background = panel("#143B56")
+                background = panel("#122F4C")
                 thumbTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(Color.parseColor("#FFCB35"), Color.parseColor("#BBD9ED"))
+                    intArrayOf(Color.parseColor("#FFD058"), Color.parseColor("#C6DFF1"))
                 )
                 isChecked = state?.getBoolean("animated", stored) ?: stored
                 attach(this, 15)
             }
         }
         theme = picker(t("Tema", "Theme"), listOf(t("Automatska", "System"), t("Svijetla", "Light"), t("Tamna", "Dark")),
-            state?.getInt("theme") ?: preferences.getInt("$id.theme", if (clock) 2 else 0))
-        language = picker(t("Jezik widgeta", "Widget language"), listOf("Hrvatski", "English"),
-            state?.getInt("language") ?: if (english) 1 else 0)
-        if (!radar) {
-            units = picker(t("Jedinice", "Units"), listOf("°C · km/h", "°C · m/s", "°F · mph"),
-                state?.getInt("units") ?: preferences.getInt("$id.units", 0))
-        }
+            state?.getInt("theme") ?: preferences.getInt("$id.theme", if (clock) 2 else 0)) { refreshPreview() }
+        label(t("Primjer izgleda · ogledni podaci", "Layout preview · sample data"))
+        attach(preview)
         val alpha = label("")
         transparency = SeekBar(this).apply {
             max = 100
-            progressTintList = ColorStateList.valueOf(Color.parseColor("#FFCB35"))
+            progressTintList = ColorStateList.valueOf(Color.parseColor("#80DFFF"))
             thumbTintList = progressTintList
-            minimumHeight = px(40)
+            minimumHeight = px(44)
             fun describe(value: Int) {
                 alpha.text = t("Prozirnost pozadine", "Background transparency") + " · $value%"
                 contentDescription = alpha.text
+                preview.setTransparency(value)
             }
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(view: SeekBar, value: Int, user: Boolean) = describe(value)
@@ -215,16 +220,24 @@ class WidgetSetup : Activity() {
             describe(progress)
             attach(this)
         }
+        refreshPreview()
         if (clock) label(t("Za potpuno prozirnu pozadinu postavi 100 %.",
             "Set 100% for a fully transparent background."), 0)
+        language = picker(t("Jezik widgeta", "Widget language"), listOf("Hrvatski", "English"),
+            state?.getInt("language") ?: if (english) 1 else 0)
+        if (!radar) {
+            units = picker(t("Jedinice", "Units"), listOf("°C · km/h", "°C · m/s", "°F · mph"),
+                state?.getInt("units") ?: preferences.getInt("$id.units", 0))
+        }
         if (kind.days) {
             label(t("Temperature su prikazane od najniže do najviše. Zvjezdica označava raspon dostupnih termina modela za mjesto. Ostali dani prikazuju regionalnu prognozu.",
                 "Temperatures are shown as low / high. An asterisk marks the range of available local model times. Other days show the regional forecast."))
         }
         label(t("Izvor: DHMZ", "Source: DHMZ") + "   ·   meteo.hr")
         save = button(t("Spremi widget", "Save widget")).apply {
-            setTextColor(Color.parseColor("#091E32"))
-            background = panel("#FFCB35")
+            setTextColor(Color.parseColor("#0A1C32"))
+            background = panel("#FFD058")
+            minHeight = px(52)
             setOnClickListener {
                 val name = selected ?: return@setOnClickListener
                 preferences.edit()

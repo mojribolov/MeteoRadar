@@ -3,7 +3,7 @@ const { withAppBuildGradle } = require('expo/config-plugins');
 // AARs can ship .so files for ABIs for which Expo modules were not compiled.
 // Keep the APK's advertised ABIs in sync with the architectures chosen for native builds.
 module.exports = config => withAppBuildGradle(config, c => {
-  const marker = '// MeteoRadar ABI filters';
+  const marker = '// Rašo Weather ABI filters';
   if (!c.modResults.contents.includes(marker)) {
     c.modResults.contents += `
 ${marker}

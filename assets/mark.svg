@@ -1,7 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
-<rect width="128" height="128" fill="#211e33"/>
-<circle cx="69" cy="51" r="25" fill="#ffce73"/>
-<path fill="#211e33" d="M17 53 Q40 44 66 64 L99 76 V102 H17Z"/>
-<path fill="#e2cdfb" d="M23 66 Q40 50 65 70 Q41 67 23 85Z"/>
-<path fill="#ac9bea" d="M37 89 Q68 66 106 60 Q96 92 64 96Z"/>
+<defs>
+ <linearGradient id="sky" x2="0.55" y2="1"><stop stop-color="#1b507e"/><stop offset="1" stop-color="#071831"/></linearGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff28a"/><stop offset="1" stop-color="#ffab31"/></linearGradient>
+</defs>
+<rect width="128" height="128" fill="url(#sky)"/>
+<circle cx="77" cy="51" r="20" fill="url(#sun)"/>
+<path d="M75 21v-5m21 12 3-4m6 22 5-1m-56-14-4-4" stroke="#ffd058" stroke-width="5.6" stroke-linecap="round"/>
+<path d="M18 78q-1-18 17-22Q48 29 73 54Q95 53 99 72C79 62 68 69 55 74Q34 83 18 78Z" fill="#fff"/>
+<path d="M22 86C56 94 77 57 108 84C77 77 57 111 22 86Z" fill="#80dfff"/>
+<path d="M47 103C66 100 79 82 96 92C81 92 70 111 47 103Z" fill="#29a9ff"/>
 </svg>

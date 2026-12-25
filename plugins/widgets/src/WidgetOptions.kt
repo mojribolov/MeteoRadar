@@ -1,4 +1,4 @@
-package hr.rasodigital.meteoradar.widgets
+package hr.rasodigital.rasoweather.widgets
 
 internal const val DEFAULT_DAYS = 7
 internal fun widgetDays(value: Int) = if (value == 4) 4 else DEFAULT_DAYS

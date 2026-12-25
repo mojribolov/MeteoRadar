@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Platform,
+  Pressable,
+  Share,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
@@ -12,11 +21,12 @@ import {
   Search,
   Settings2,
   Share2,
+  Star,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
-import Svg, { Path, Circle, G } from 'react-native-svg';
-import { condition, formatTime, temp, type Tab } from '../preferences';
+import Svg, { Path, Circle } from 'react-native-svg';
+import { condition, formatTime, stationKey, temp, type Tab } from '../preferences';
 import type { Station } from '../data';
 import { T, styles as s, useUI, marine, gold } from './theme';
 
@@ -28,55 +38,28 @@ export const tabs = (hr: boolean) =>
     ['settings', hr ? 'Postavke' : 'Settings', Settings2],
   ] as const;
 
-function Contours({ x, y, angle }: { x: number; y: number; angle: number }) {
-  return (
-    <G transform={`translate(${x} ${y}) rotate(${angle})`}>
-      {Array.from({ length: 10 }, (_, i) => {
-        const k = 0.48 + i * 0.34;
-        return (
-          <Path
-            key={i}
-            transform={`scale(${k})`}
-            strokeWidth={0.85 / k}
-            d="M-25 -9C-21 -23 -9 -27 4 -19C14 -12 29 -15 30 -1C32 12 16 15 8 19C-2 26 -18 23 -20 11C-22 1 -29 -1 -25 -9Z"
-          />
-        );
-      })}
-    </G>
-  );
-}
-function Topography() {
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Svg width="100%" height="100%" viewBox="0 0 412 88" preserveAspectRatio="xMidYMid slice">
-        <G stroke="#9bdffd" fill="none" strokeWidth={0.85} opacity={0.17}>
-          <Contours x={40} y={17} angle={-12} />
-          <Contours x={233} y={114} angle={-24} />
-          <Contours x={386} y={-11} angle={-43} />
-        </G>
-      </Svg>
-    </View>
-  );
-}
 function Logo() {
   return (
-    <View style={[s.row, { gap: 6 }]}>
-      <Svg width={29} height={29} viewBox="0 0 32 32">
+    <View style={[s.row, { gap: 7 }]} accessibilityLabel="Rašo Weather">
+      <Svg width={37} height={37} viewBox="11 10 104 104">
+        <Circle cx="77" cy="51" r="20" fill={gold} />
         <Path
-          d="M17 2a14 14 0 1 0 13 13M16 8a8 8 0 1 0 8 8"
-          stroke="#fff"
-          strokeWidth={2.2}
+          d="M75 21v-5m21 12 3-4m6 22 5-1m-56-14-4-4"
+          stroke={gold}
+          strokeWidth="5.6"
           strokeLinecap="round"
-          fill="none"
         />
-        <Path d="M16 16L26 5" stroke={gold} strokeWidth={2.4} strokeLinecap="round" />
-        <Circle cx="16" cy="16" r="3" fill={gold} />
-        <Circle cx="26" cy="5" r="3.1" fill={gold} />
+        <Path
+          d="M18 78q-1-18 17-22Q48 29 73 54Q95 53 99 72C79 62 68 69 55 74Q34 83 18 78Z"
+          fill="#fff"
+        />
+        <Path d="M22 86C56 94 77 57 108 84C77 77 57 111 22 86Z" fill="#80dfff" />
+        <Path d="M47 103C66 100 79 82 96 92C81 92 70 111 47 103Z" fill="#29a9ff" />
       </Svg>
-      <T color="#fff" size={23} maxFontSizeMultiplier={1.18} regular style={{ letterSpacing: -1 }}>
-        Meteo
-        <T size={23} color="#fff">
-          Radar
+      <T color="#fff" size={22} bold maxFontSizeMultiplier={1.1} style={{ letterSpacing: -0.85 }}>
+        Rašo{' '}
+        <T regular size={22} color="#c6eaff" maxFontSizeMultiplier={1.1}>
+          Weather
         </T>
       </T>
     </View>
@@ -88,7 +71,10 @@ function Tool({ Icon, label, press }: { Icon: LucideIcon; label: string; press: 
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={press}
-      style={({ pressed }) => [s.action, { backgroundColor: pressed ? '#ffffff26' : 'transparent' }]}
+      style={({ pressed }) => [
+        s.action,
+        { backgroundColor: pressed ? '#ffffff26' : 'transparent' },
+      ]}
     >
       <Icon color="#fff" size={23} strokeWidth={1.9} />
     </Pressable>
@@ -97,7 +83,7 @@ function Tool({ Icon, label, press }: { Icon: LucideIcon; label: string; press: 
 export function ShareReading({ st }: { st: Station }) {
   const { p, hr, c } = useUI();
   const [dialog, open] = useState(false);
-  const title = 'MeteoRadar · ' + st.name;
+  const title = 'Rašo Weather · ' + st.name;
   const message =
     title +
     '\n' +
@@ -139,7 +125,9 @@ export function ShareReading({ st }: { st: Station }) {
               maxWidth: 380,
             }}
           >
-            <T color={c.muted}>{hr ? 'Označi i kopiraj mjerenje' : 'Select and copy the observation'}</T>
+            <T color={c.muted}>
+              {hr ? 'Označi i kopiraj mjerenje' : 'Select and copy the observation'}
+            </T>
             <T selectable size={16} style={{ lineHeight: 25 }}>
               {message}
             </T>
@@ -162,6 +150,8 @@ export function Toolbar({
   tab,
   go,
   st,
+  stations,
+  choose,
   collapsed,
   loading,
   refresh,
@@ -169,28 +159,35 @@ export function Toolbar({
   tab: Tab;
   go: (tab: Tab) => void;
   st?: Station;
+  stations?: Station[];
+  choose: (key: string) => void;
   collapsed: boolean;
   loading: boolean;
   refresh?: () => void;
 }) {
-  const { c, hr, wide } = useUI();
+  const { c, hr, wide, p } = useUI();
   const [menu, show] = useState(false);
   const { top } = useSafeAreaInsets();
   const home = tab === 'weather';
   const compact = collapsed && home && st;
   const options = tabs(hr);
+  const favourites =
+    menu && stations
+      ? p.favourites
+          .map((key) => stations.find((site) => stationKey(site) === key))
+          .filter((site): site is Station => !!site)
+      : [];
   return (
     <>
       <View
         style={{
           backgroundColor: marine,
           paddingTop: top,
-          borderBottomWidth: 1.6,
+          borderBottomWidth: 0,
           borderBottomColor: gold,
           overflow: 'hidden',
         }}
       >
-        <Topography />
         <View
           style={[
             s.between,
@@ -198,7 +195,7 @@ export function Toolbar({
               paddingHorizontal: wide ? 18 : 8,
               maxWidth: 1090,
               alignSelf: 'center',
-              height: 61,
+              height: 58,
               width: '100%',
             },
           ]}
@@ -265,48 +262,91 @@ export function Toolbar({
                 <Tool Icon={X} press={() => show(false)} label={hr ? 'Zatvori' : 'Close'} />
               </View>
             </SafeAreaView>
-            {options.map(([id, text, Icon]) => (
-              <Pressable
-                accessibilityRole="button"
-                key={id}
-                onPress={() => {
-                  show(false);
-                  go(id);
-                }}
-                style={[
-                  s.row,
-                  {
-                    paddingHorizontal: 18,
-                    minHeight: 58,
-                    borderBottomColor: c.line,
-                    borderBottomWidth: 1,
-                  },
-                ]}
-              >
-                <Icon color={c.primary} size={21} />
-                <T size={16} style={s.flex}>
-                  {text}
-                </T>
-                <ChevronRight size={16} color={c.muted} />
-              </Pressable>
-            ))}
-            {!!refresh && (
-              <Pressable
-                accessibilityRole="button"
-                disabled={loading}
-                onPress={() => {
-                  show(false);
-                  refresh();
-                }}
-                style={[s.row, { padding: 18 }]}
-              >
-                <RefreshCw size={18} color={c.primary} />
-                <T size={15}>{hr ? 'Osvježi podatke' : 'Refresh data'}</T>
-              </Pressable>
-            )}
-            <T color={c.muted} size={12} style={{ padding: 18 }}>
-              Izvor: DHMZ · meteo.hr
-            </T>
+            <ScrollView
+              contentContainerStyle={{ paddingBottom: 30 }}
+              showsVerticalScrollIndicator={false}
+            >
+              {options.map(([id, text, Icon]) => (
+                <Pressable
+                  accessibilityRole="button"
+                  key={id}
+                  onPress={() => {
+                    show(false);
+                    go(id);
+                  }}
+                  style={[
+                    s.row,
+                    {
+                      paddingHorizontal: 18,
+                      minHeight: 58,
+                      borderBottomColor: c.line,
+                      borderBottomWidth: 1,
+                    },
+                  ]}
+                >
+                  <Icon color={c.primary} size={21} />
+                  <T size={16} style={s.flex}>
+                    {text}
+                  </T>
+                  <ChevronRight size={16} color={c.muted} />
+                </Pressable>
+              ))}
+              {!!favourites.length && (
+                <View style={{ backgroundColor: c.raised, padding: 16, gap: 5 }}>
+                  <View style={s.row}>
+                    <Star size={16} color={c.accent} fill={c.accent} />
+                    <T bold size={15}>
+                      {hr ? 'Omiljene postaje' : 'Favourite stations'}
+                    </T>
+                  </View>
+                  {favourites.map((site) => (
+                    <Pressable
+                      key={stationKey(site)}
+                      accessibilityRole="button"
+                      testID={'quick-' + stationKey(site)}
+                      style={[s.between, { paddingVertical: 8, minHeight: 52 }]}
+                      onPress={() => {
+                        show(false);
+                        if (stationKey(site) !== p.selected) choose(stationKey(site));
+                      }}
+                    >
+                      <View style={s.flex}>
+                        <T
+                          color={stationKey(site) === p.selected ? c.primary : c.ink}
+                          numberOfLines={2}
+                        >
+                          {site.name}
+                        </T>
+                        <T size={11} color={site.stale ? c.accent : c.muted}>
+                          {site.stale ? (hr ? 'Zastarjelo · ' : 'Outdated · ') : ''}
+                          {formatTime(site.at)}
+                        </T>
+                      </View>
+                      <T bold size={16}>
+                        {temp(site.temp, p, 1)}
+                      </T>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+              {!!refresh && (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={loading}
+                  onPress={() => {
+                    show(false);
+                    refresh();
+                  }}
+                  style={[s.row, { padding: 18 }]}
+                >
+                  <RefreshCw size={18} color={c.primary} />
+                  <T size={15}>{hr ? 'Osvježi podatke' : 'Refresh data'}</T>
+                </Pressable>
+              )}
+              <T color={c.muted} size={12} style={{ padding: 18 }}>
+                Izvor: DHMZ · meteo.hr
+              </T>
+            </ScrollView>
           </View>
         </View>
       </Modal>

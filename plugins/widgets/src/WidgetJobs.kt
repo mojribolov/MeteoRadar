@@ -1,4 +1,4 @@
-package hr.rasodigital.meteoradar.widgets
+package hr.rasodigital.rasoweather.widgets
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -31,9 +31,9 @@ import java.net.URL
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
-import hr.rasodigital.meteoradar.R
+import hr.rasodigital.rasoweather.R
 
-internal const val REFRESH = "hr.rasodigital.meteoradar.widgets.REFRESH"
+internal const val REFRESH = "hr.rasodigital.rasoweather.widgets.REFRESH"
 internal const val DEFAULT_STATION = "Zagreb-Maksimir"
 internal fun Context.prefs() = getSharedPreferences("widget_config", Context.MODE_PRIVATE)
 internal fun Context.cache() = getSharedPreferences("widget_data", Context.MODE_PRIVATE)
@@ -156,7 +156,7 @@ private fun download(feed: Feed): Download {
         conn.connectTimeout = 6500
         conn.readTimeout = 8000
         conn.useCaches = false
-        conn.setRequestProperty("User-Agent", "MeteoRadar/0.7.0 (Android widget)")
+        conn.setRequestProperty("User-Agent", "RasoWeather/0.8.0 (Android widget; github.com/mojribolov/MeteoRadar)")
         require(conn.responseCode == 200)
         val max = if (feed == Feed.RADAR) 2_000_000 else 512_000
         val bytes = ByteArrayOutputStream()
@@ -279,7 +279,7 @@ class WidgetJob(c: Context, params: WorkerParameters) : Worker(c, params) {
                 try {
                     renderer.render(id, kind)
                 } catch (e: Exception) {
-                    Log.e("MeteoRadar", "Widget $kind", e)
+                    Log.e("Rašo Weather", "Widget $kind", e)
                 }
             }
         }
@@ -311,7 +311,7 @@ class WidgetJob(c: Context, params: WorkerParameters) : Worker(c, params) {
                     }
                     editor.putLong("$feed.fetched", now).apply()
                 } catch (e: Exception) {
-                    Log.w("MeteoRadar", "$feed: ${e.javaClass.simpleName}")
+                    Log.w("Rašo Weather", "$feed: ${e.javaClass.simpleName}")
                     failed += feed
                 }
             }
@@ -332,7 +332,7 @@ class WidgetJob(c: Context, params: WorkerParameters) : Worker(c, params) {
                 model = next
             } catch (e: Exception) {
                 cache.edit().putBoolean("WEEK.failed", true).apply()
-                Log.w("MeteoRadar", "Week: ${e.javaClass.simpleName}")
+                Log.w("Rašo Weather", "Week: ${e.javaClass.simpleName}")
             }
             if (!isStopped) display(daily)
         }

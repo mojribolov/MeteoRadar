@@ -11,13 +11,14 @@ import {
   stationKey,
 } from '../src/preferences';
 test('Widget links preserve diacritics and ignore other routes', () => {
-  assert.deepEqual(deepLink('meteoradar://weather?station=Zagreb-Gri%C4%8D'), {
+  assert.deepEqual(deepLink('rasoweather://weather?station=Zagreb-Gri%C4%8D'), {
     tab: 'weather',
     station: 'Zagreb-Grič',
   });
-  assert.equal(deepLink('meteoradar://radar')?.tab, 'radar');
+  assert.equal(deepLink('rasoweather://radar')?.tab, 'radar');
   assert.equal(deepLink('https://radar'), undefined);
-  assert.equal(deepLink('meteoradar://weather?station=%a'), undefined);
+  assert.equal(deepLink('meteoradar://radar'), undefined);
+  assert.equal(deepLink('rasoweather://weather?station=%a'), undefined);
 });
 test('Settings, units, Croatian dates and station search', () => {
   assert.deepEqual(getPrefs(null), initial);

@@ -13,7 +13,7 @@ const fill = (d, color) => `<path android:fillColor="${color}" android:pathData=
 const line = (d, color, size = 1.1) => `<path android:strokeColor="${color}" android:strokeWidth="${size}"
     android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="${d}"/>`;
 const circle = (x, y, r) => `M${x - r},${y}a${r},${r} 0 1,1 ${r * 2},0a${r},${r} 0 1,1 -${r * 2},0`;
-const muted = '#9FCFE8', gold = '#FFCE49', white = '#F8FBFF';
+const muted = '#80DFFF', gold = '#FFD058', white = '#F7FBFF';
 function icon(name, x, y, width) {
   const xml = fs.readFileSync(path.join(__dirname, 'res/drawable/mr_' + name + '.xml'), 'utf8');
   return group(x, y, width / 24, xml.slice(xml.indexOf('>') + 1, xml.lastIndexOf('</vector>')));
@@ -40,11 +40,11 @@ function text(value, x, y, h, color = white, stroke = 1) {
     return glyph;
   }).join(''));
 }
-const scope = [46, 31, 16].map(r => line(circle(50, 50, r), '#537EA1')).join('') +
-  line('M50,2V98M2,50H98', '#537EA1') +
-  fill('M50,50L50,4A46,46 0 0,1 89.84,27Z', '#9953CBCD') +
-  line('M50,50L90,27', '#78F2D1', 2) + fill(circle(50, 50, 3), white) +
-  fill(circle(66, 26, 3) + circle(33, 54, 4), '#68E2CF') + fill(circle(72, 64, 3), gold);
+const scope = [46, 31, 16].map(r => line(circle(50, 50, r), '#548CB8')).join('') +
+  line('M50,2V98M2,50H98', '#548CB8') +
+  fill('M50,50L50,4A46,46 0 0,1 89.84,27Z', '#9980DFFF') +
+  line('M50,50L90,27', '#80DFFF', 2) + fill(circle(50, 50, 3), white) +
+  fill(circle(66, 26, 3) + circle(33, 54, 4), '#80DFFF') + fill(circle(72, 64, 3), gold);
 const previewRadar = () => vector(100, 100, scope);
 const days = ['DANAS', 'SUTRA', 'SUB', 'NED', 'PON', 'UTO', 'SRI'];
 const ranges = ['8°/14°', '6°/12°', '8°/13°', '9°/16°', '8°/14°', '6°/14°', '6°/12°'];
@@ -55,7 +55,7 @@ function week(y, height) {
   for (let i = 0; i < days.length; i++) {
     const x = 33 + i * 41;
     const size = height > 70 ? 31 : 23;
-    if (i) art += line(`M${x - 20},${y}v${height}`, '#437499');
+    if (i) art += line(`M${x - 20},${y}v${height}`, '#185180');
     art += text(days[i], x - days[i].length * 3, y + 3, 6, muted) +
       icon(symbols[i], x - size / 2, y + (height - size) / 2, size) +
       text(ranges[i], x - 15, y + height - 11, 6.5);
@@ -64,7 +64,8 @@ function week(y, height) {
 }
 function previewImage(type) {
   const w = type === 'Small' ? 148 : 312, h = heights[type];
-  let art = fill(`M20,0H${w - 20}Q${w},0 ${w},20V${h - 20}Q${w},${h} ${w - 20},${h}H20Q0,${h} 0,${h - 20}V20Q0,0 20,0Z`, '#103854');
+  let art = fill(`M20,0H${w - 20}Q${w},0 ${w},20V${h - 20}Q${w},${h} ${w - 20},${h}H20Q0,${h} 0,${h - 20}V20Q0,0 20,0Z`, '#0A1C32');
+  art += line(`M23,1H${w - 23}Q${w - 1},1 ${w - 1},23V${h - 23}Q${w - 1},${h - 1} ${w - 23},${h - 1}H23Q1,${h - 1} 1,${h - 23}V23Q1,1 23,1Z`, '#185180', 1.5);
   art += text('PRIMJER', w - 98, 15, 8, muted) + icon('settings', w - 33, 10, 18);
   if (type === 'Clock') {
     art += text('06:06', 15, 13, 18, white, 0.7) + text('24.12.', 32, 40, 10, muted);
@@ -77,7 +78,7 @@ function previewImage(type) {
     art += text('DANAS', 16, 96, 9, muted) + text(ranges[0], 16, 114, 15);
   } else if (type === 'ForecastClock') {
     art += text('24.12.', 17, 15, 10) + text('06:06', 74, 39, 38, white, 0.48);
-    art += text('PULA', 17, 101, 14) + text('12°', 210, 94, 21, white, 0.8) + icon('partly', 266, 86, 34);
+    art += text('PULA', 17, 101, 14) + text('12°', 210, 94, 21, gold, 0.8) + icon('partly', 266, 86, 34);
     art += line('M14,128H298', muted);
     art += week(134, 76);
   } else {

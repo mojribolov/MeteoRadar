@@ -15,7 +15,7 @@ const vertical = (size, content) => box('vertical', size, content, 'android:grav
 const label = (key, size, max, min = 10, gravity = 'center_vertical', font = 'sans-serif-medium') =>
   `<TextView ${id(key)} ${size} android:textSize="${max}sp" android:autoSizeTextType="uniform"
   android:autoSizeMinTextSize="${min}sp" android:autoSizeMaxTextSize="${max}sp" android:autoSizeStepGranularity="1sp"
-  android:textColor="#FAFAFF" android:fontFamily="${font}" android:gravity="${gravity}"
+  android:textColor="#F7FBFF" android:fontFamily="${font}" android:gravity="${gravity}"
   android:maxLines="1" android:includeFontPadding="false" android:ellipsize="end" />`;
 const image = (key, size, attrs = '') =>
   `<ImageView ${id(key)} ${size} android:scaleType="fitCenter" ${attrs}/>`;
@@ -40,7 +40,7 @@ const band = weight => dims(full, '0dp') + ' android:layout_weight="' + weight +
 const title = (size = dims(full, '25dp')) => horizontal(size, label('station', column, 16, 11) + gear);
 const temp = label('temp', column, 40, 15);
 const radar = image('map', row, 'android:padding="2dp"');
-const divider = size => `<ImageView ${size} android:background="#5598B7CA" android:importantForAccessibility="no"/>`;
+const divider = size => `<ImageView ${size} android:background="#4D64A8C8" android:importantForAccessibility="no"/>`;
 const thin = (key, size, max, min, gravity = 'center') =>
   label(key, size, max, min, gravity, 'sans-serif-light');
 const live = (key, format, size, min, max, gravity) =>
@@ -80,7 +80,7 @@ function layouts(dayCount, moving) {
         label('condition', row, 12, 9)) + gear),
     ForecastClock:
       horizontal(band(12), live('date', 'EEEE, d. M.', column, 10, 16, 'start|center_vertical') +
-        label('brand', dims('72dp', full), 12, 9, 'end|center_vertical') + gear) +
+        label('brand', dims('92dp', full), 12, 9, 'end|center_vertical') + gear) +
       live('clock', 'HH:mm', band(30), 34, 96, 'center') +
       horizontal(band(18), thin('station', dims('0dp', full) + ' android:layout_weight="2.25"', 23, 10, 'start|center_vertical') +
         thin('temp', column, 36, 16, 'end|center_vertical') + icon(40)) +
@@ -107,7 +107,7 @@ const copy = {
 };
 const str = key => '@string/mr_' + key;
 const initial = {
-  station: str('loading'), brand: 'MeteoRadar', temp: '–°', condition: '–', wind: '–',
+  station: str('loading'), brand: 'Rašo Weather', temp: '–°', condition: '–', wind: '–',
   radar_stamp: str('loading'), alerts: str('alerts'),
   day0: str('today'), day1: str('tomorrow'), day2: '+2', day3: '+3',
   day4: '+4', day5: '+5', day6: '+6',
@@ -134,11 +134,21 @@ function layout(type, preview = false, dayCount = 7, moving = false) {
     }
     return attr;
   });
+  // Launcher previews have no RemoteViews commands, so apply their default palette in XML.
+  const styled = content.replace(/<(TextView|TextClock) [^>]+>/g, view => {
+    const key = view.match(/id\/mr_(\w+)"/)?.[1];
+    let color = '#F7FBFF';
+    if (key === 'temp' || (type === 'Clock' && key === 'clock')) color = '#FFD058';
+    if (['brand', 'day0', 'range0'].includes(key) || (type === 'ForecastClock' && key === 'date')) color = '#80DFFF';
+    if (['wind', 'radar_stamp'].includes(key) || (type === 'Clock' && key === 'date')) color = '#C6DFF1';
+    if (key === 'alerts') color = '#FFD3A1';
+    return view.replace(/android:textColor="[^"]+"/, 'android:textColor="' + color + '"');
+  });
   return `<FrameLayout ${ns} ${id('root')} ${fill}>
     <ImageView ${id('bg')} ${fill} android:scaleType="fitXY" android:src="@drawable/mr_dark"/>
     <LinearLayout ${fill} android:orientation="vertical" android:paddingLeft="11dp" android:paddingRight="8dp"
       android:paddingTop="${type === 'Clock' ? 2 : 6}dp" android:paddingBottom="${type === 'Clock' ? 2 : 7}dp">
-      ${content}
+      ${styled}
     </LinearLayout>
   </FrameLayout>`;
 }
@@ -148,6 +158,11 @@ async function generate(res, widgets, setup) {
     await fs.writeFile(path.join(res, file), value + '\n');
   }
   await require('./iconFrames').generateIconFrames(res);
+  for (const action of ['settings', 'refresh']) {
+    const file = 'drawable/mr_' + action;
+    const icon = await fs.readFile(path.join(__dirname, 'res', file + '.xml'), 'utf8');
+    await save(file + '_ink.xml', icon.replace(/android:strokeColor="#[0-9A-Fa-f]+"/g, 'android:strokeColor="#185180"'));
+  }
   await save('drawable/mr_preview_scope.xml', previewRadar());
   for (const [type, , , w, h] of widgets) {
     const name = 'mr_' + type.toLowerCase();
@@ -157,6 +172,7 @@ async function generate(res, widgets, setup) {
       if (type !== 'Radar') await save(base + '_motion.xml', layout(type, false, days, true));
     }
     await save('layout/' + name + '_preview.xml', layout(type, true));
+    if (dailyWidgets.has(type)) await save('layout/' + name + '_4_preview.xml', layout(type, true, 4));
     await save('drawable/' + name + '_preview.xml', previewImage(type));
     await save('xml/' + name + '.xml', `<appwidget-provider ${ns}
       android:targetCellWidth="${w}" android:targetCellHeight="${h}"

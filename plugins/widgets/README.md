@@ -1,6 +1,10 @@
-# Android widgeti
+# Rašo Weather · Android widgeti
 
-Nakon instalacije APK-a zadrži prst na praznom dijelu početnog zaslona, otvori widgete i potraži **MeteoRadar**. Odaberi jedan od šest prikaza. Oznaka „Primjer” u izborniku označava ilustraciju. Mjerenje, prognoza i stvarna radarska slika učitavaju se nakon postavljanja.
+Nakon instalacije APK-a zadrži prst na praznom dijelu početnog zaslona, otvori widgete i potraži **Rašo Weather**. Odaberi jedan od šest prikaza. Oznaka „Primjer” u izborniku označava ilustraciju. Mjerenje, prognoza i stvarna radarska slika učitavaju se nakon postavljanja.
+
+Rašo Weather se instalira zasebno. Ako je MeteoRadar već na istom telefonu, postojeći widgeti i njihove postavke ostaju uz tu aplikaciju. Za Rašo Weather dodaj nove widgete.
+
+U postavkama widgeta pod odabirom teme prikazuje se označen primjer. Promijeni broj dana, temu ili prozirnost i provjeri izgled prije spremanja. Podaci služe samo za prikaz rasporeda. Prikaz je statičan i koristi oglednu pozadinu. Konačna veličina ovisi o pokretaču.
 
 Pri dodavanju novog widgeta dopusti lokaciju za automatski odabir najbliže postaje. Provjeri naziv i udaljenost te dodirni **Spremi widget**. Možeš i ručno odabrati postaju. Nakon odbijanja dopuštenja ponovi traženje gumbom **Odaberi po lokaciji**. Pri ponovnom uređivanju zadržava se spremljena postaja.
 
@@ -64,13 +68,13 @@ Na Xiaomi uređaju najprije probaj zadane postavke. Ako se vrijeme nakon duljeg 
 
 ## Razvoj i provjere
 
-Expo prilikom Android prebuilda pokreće [withWidgets.js](../withWidgets.js). Uključuje pružatelje widgeta, aktivnost za postavke, resurse i WorkManager. Mijenjaj izvore u ovoj mapi. Generirani sadržaj u Android projektu ponovno se stvara. U Expo Go i web pregledu nema Android widgeta.
+Expo prilikom Android prebuilda pokreće [withWidgets.js](../withWidgets.js). Uključuje pružatelje widgeta, aktivnost za postavke, resurse i WorkManager. Mijenjaj izvore u ovoj mapi. Generirani sadržaj u Android projektu ponovno se stvara. Postavke i stvarni widgeti koriste `WidgetPalette.kt`, a `layouts.js` generira i prikaze s četiri dana za lokalni primjer u postavkama. Adrese `rasoweather://weather?station=Rijeka` i `rasoweather://radar` otvaraju odgovarajući zaslon u paketu `hr.rasodigital.rasoweather`. U Expo Go i web pregledu nema Android widgeta.
 
 Za zasebnu provjeru parsera iz korijena projekta potrebni su Kotlin CLI 2.x i JDK. Ova provjera radi i bez mreže.
 
 ```sh
-kotlinc plugins/widgets/src/WidgetData.kt plugins/widgets/tests/WidgetDataTest.kt -include-runtime -d /tmp/meteoradar-widget-test.jar
-java -jar /tmp/meteoradar-widget-test.jar
+kotlinc plugins/widgets/src/WidgetData.kt plugins/widgets/tests/WidgetDataTest.kt -include-runtime -d /tmp/rasoweather-widget-test.jar
+java -jar /tmp/rasoweather-widget-test.jar
 ```
 
 Za dodatnu provjeru stvarnih XML datoteka proslijedi putanju mape kao argument iza naziva JAR-a. Očekivani nazivi odgovaraju izvornim adresama iz objekta Feed. Podaci za testove ostaju u mapi tests i ne ulaze u APK.
@@ -78,19 +82,20 @@ Za dodatnu provjeru stvarnih XML datoteka proslijedi putanju mape kao argument i
 Provjera odabira najbliže postaje prihvaća i neobveznu putanju do datoteke `hrvatska_n.xml` iza naziva JAR-a.
 
 ```sh
-kotlinc plugins/widgets/src/WidgetData.kt plugins/widgets/src/WidgetStations.kt plugins/widgets/tests/WidgetStationsTest.kt -include-runtime -d /tmp/meteoradar-stations.jar
-java -jar /tmp/meteoradar-stations.jar
+kotlinc plugins/widgets/src/WidgetData.kt plugins/widgets/src/WidgetStations.kt plugins/widgets/tests/WidgetStationsTest.kt -include-runtime -d /tmp/rasoweather-stations.jar
+java -jar /tmp/rasoweather-stations.jar
 ```
 
 Za zasebnu provjeru sedmodnevnog modela možeš dodati putanju izvornog XML-a ili gzip datoteke iza naziva JAR-a.
 
 ```sh
-kotlinc plugins/widgets/src/WidgetData.kt plugins/widgets/src/WidgetWeek.kt plugins/widgets/tests/WidgetWeekTest.kt -include-runtime -d /tmp/meteoradar-week.jar
-java -jar /tmp/meteoradar-week.jar
+kotlinc plugins/widgets/src/WidgetData.kt plugins/widgets/src/WidgetWeek.kt plugins/widgets/tests/WidgetWeekTest.kt -include-runtime -d /tmp/rasoweather-week.jar
+java -jar /tmp/rasoweather-week.jar
 ```
 
-Nakon Android prebuilda provjeri i stvorene XML resurse. Test provjerava veze na svih šest prikaza, odvojenost primjera od stvarnih vrijednosti i sedam datuma, raspona i ikona na sva tri widgeta s dnevnom prognozom.
+Nakon Android prebuilda provjeri i stvorene XML resurse. Test provjerava veze na svih šest prikaza, odvojenost primjera od stvarnih vrijednosti te prikaze s četiri i sedam dana na sva tri widgeta s dnevnom prognozom.
 
 ```sh
 node plugins/widgets/tests/WidgetLayoutsTest.cjs
+node plugins/widgets/tests/IconFramesTest.cjs
 ```

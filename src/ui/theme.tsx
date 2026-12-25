@@ -2,17 +2,17 @@ import React, { createContext, useContext } from 'react';
 import { Pressable, Text, View, StyleSheet, TextProps, ViewStyle } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { initial } from '../preferences';
-export const marine = '#0d6385';
-export const gold = '#ffcb35';
+export const marine = '#0a1c32';
+export const gold = '#ffd058';
 export const dark = {
-  bg: '#091925',
-  card: '#10293a',
-  raised: '#19425b',
-  line: '#244353',
+  bg: '#061527',
+  card: '#10263d',
+  raised: '#1c405e',
+  line: '#25425d',
   ink: '#f5fbff',
-  muted: '#b3c9d6',
+  muted: '#b7cde2',
   accent: '#ffd272',
-  primary: '#79d4fa',
+  primary: '#80dfff',
   blue: '#80ccff',
   warn: '#3b3024',
   red: '#ff9c91',
@@ -20,14 +20,14 @@ export const dark = {
   low: '#72c5ff',
 };
 export const light = {
-  bg: '#edf4f7',
+  bg: '#eff4fa',
   card: '#ffffff',
-  raised: '#e3f2f8',
+  raised: '#e4f2ff',
   line: '#d9e6ed',
-  ink: '#102f45',
+  ink: '#102c4a',
   muted: '#516a7c',
   accent: '#905408',
-  primary: '#09648c',
+  primary: '#086498',
   blue: '#08689d',
   warn: '#fff5db',
   red: '#a72831',
@@ -108,15 +108,26 @@ export function Action({
         { backgroundColor: plain ? 'transparent' : c.card, opacity: pressed || disabled ? 0.6 : 1 },
       ]}
     >
-      <Icon color={on ? c.accent : c.ink} fill={on ? c.accent : 'none'} size={21} strokeWidth={1.9} />
+      <Icon
+        color={on ? c.accent : c.ink}
+        fill={on ? c.accent : 'none'}
+        size={21}
+        strokeWidth={1.9}
+      />
     </Pressable>
   );
 }
 export const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  card: { padding: 16, borderRadius: 10, gap: 14 },
-  action: { height: 44, width: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  card: { padding: 16, borderRadius: 18, gap: 14 },
+  action: {
+    height: 44,
+    width: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   stack: { gap: 12 },
   flex: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
@@ -139,29 +150,29 @@ export function Panel({
     <View
       style={{
         backgroundColor: c.card,
-        borderRadius: 9,
+        borderRadius: 18,
         shadowColor: '#092a3b',
         shadowOffset: { width: 0, height: 2 },
         shadowRadius: 4,
-        shadowOpacity: 0.11,
+        shadowOpacity: 0.06,
         elevation: 2,
       }}
     >
-      <View style={{ overflow: 'hidden', borderRadius: 9 }}>
+      <View style={{ overflow: 'hidden', borderRadius: 18 }}>
         <View
           style={[
             styles.row,
             {
-              minHeight: 44,
-              backgroundColor: marine,
+              minHeight: 48,
+              backgroundColor: c === dark ? dark.card : '#153a5b',
               paddingLeft: 14,
               paddingRight: side ? 6 : 14,
-              borderBottomWidth: 1.5,
-              borderBottomColor: gold,
+              borderBottomWidth: 1,
+              borderBottomColor: c.line,
             },
           ]}
         >
-          <Icon size={21} color="#fff" strokeWidth={1.7} />
+          <Icon size={20} color="#8fe0ff" strokeWidth={1.9} />
           <T color="#fff" size={17} style={{ flex: 1, paddingVertical: 8, letterSpacing: -0.35 }}>
             {title}
           </T>

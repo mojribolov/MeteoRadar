@@ -43,7 +43,7 @@ export function stationKey(s: Station) {
   return (s.eu ? 'eu/' : '') + s.name;
 }
 export function deepLink(url: string) {
-  const m = /^meteoradar:\/\/(weather|radar)\/?(?:\?station=([^&#]{1,500}))?$/.exec(url);
+  const m = /^rasoweather:\/\/(weather|radar)\/?(?:\?station=([^&#]{1,500}))?$/.exec(url);
   if (!m) return;
   try {
     return {

@@ -1,6 +1,6 @@
 {
-  "name": "meteoradar",
-  "version": "0.7.0",
+  "name": "rasoweather",
+  "version": "0.8.0",
   "private": true,
   "main": "index.ts",
   "scripts": {

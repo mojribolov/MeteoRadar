@@ -1,6 +1,6 @@
-package hr.rasodigital.meteoradar.widgets
+package hr.rasodigital.rasoweather.widgets
 
-import hr.rasodigital.meteoradar.R
+import hr.rasodigital.rasoweather.R
 
 // Direct resource references also work with resource shrinking and without
 // a Context. Missing conditions and unknown icons remain static.

@@ -5,7 +5,7 @@ const fs = require('node:fs'),
 const { routes } = require('./dhmz.cjs');
 const { gzipSync } = require('node:zlib');
 async function run() {
-  const target = process.argv[2] || 'build/MeteoRadar.html';
+  const target = process.argv[2] || 'build/RasoWeather.html';
   const base = path.resolve('dist');
   const read = (p) => fs.readFileSync(path.join(base, p), 'utf8');
   const archive = {};

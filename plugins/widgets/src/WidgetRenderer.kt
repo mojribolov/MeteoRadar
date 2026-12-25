@@ -1,16 +1,14 @@
-package hr.rasodigital.meteoradar.widgets
+package hr.rasodigital.rasoweather.widgets
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
-import android.graphics.Color
 import android.net.Uri
 import android.util.Log
 import android.widget.RemoteViews
-import hr.rasodigital.meteoradar.MainActivity
-import hr.rasodigital.meteoradar.R
+import hr.rasodigital.rasoweather.MainActivity
+import hr.rasodigital.rasoweather.R
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -32,7 +30,7 @@ internal class WidgetRenderer(
     private fun open(path: String, id: Int): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
-            data = Uri.parse("meteoradar://$path")
+            data = Uri.parse("rasoweather://$path")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         return PendingIntent.getActivity(context, id, intent, flags)
@@ -57,7 +55,7 @@ internal class WidgetRenderer(
             update(id, kind, station, dayCount, moving)
         } catch (failure: RuntimeException) {
             if (!moving) throw failure
-            Log.w("MeteoRadar", "Falling back to static icons for $kind", failure)
+            Log.w("Rašo Weather", "Falling back to static icons for $kind", failure)
             update(id, kind, station, dayCount, false)
         }
     }
@@ -67,17 +65,12 @@ internal class WidgetRenderer(
         val clockForecast = kind == Kind.FORECAST_CLOCK
         val en = prefs.getBoolean("$id.en", false)
         val units = prefs.getInt("$id.units", 0)
-        val dark = when (prefs.getInt("$id.theme", if (clockForecast) 2 else 0)) {
-            1 -> false
-            2 -> true
-            else -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        }
+        val palette = WidgetPalette(context, prefs.getInt("$id.theme", if (clockForecast) 2 else 0))
+        val main = palette.main
+        val muted = palette.muted
+        val accent = palette.accent
+        val warning = palette.warning
         fun t(hr: String, english: String) = if (en) english else hr
-        fun color(d: String, l: String) = Color.parseColor(if (dark) d else l)
-        val main = color("#F5FBFF", "#102F45")
-        val muted = color("#C3E3F3", "#385B70")
-        val accent = color("#FFCB35", "#08648C")
-        val warning = color("#FFCE8C", "#903800")
         val source = t("Izvor: DHMZ", "Source: DHMZ")
         val stale = t("Staro", "Old")
         val offline = t("Bez mreže", "Offline")
@@ -93,17 +86,18 @@ internal class WidgetRenderer(
         val setup = Intent(context, WidgetSetup::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
         views.setOnClickPendingIntent(R.id.mr_setup, PendingIntent.getActivity(context, id, setup, flags))
         views.setContentDescription(R.id.mr_setup, t("Postavke widgeta", "Widget settings"))
-        views.setImageViewResource(R.id.mr_bg, if (dark) R.drawable.mr_dark else R.drawable.mr_light)
+        views.setImageViewResource(R.id.mr_setup, palette.settings)
+        views.setImageViewResource(R.id.mr_bg, palette.background)
         val transparency = prefs.getInt("$id.transparent", if (clockForecast) 55 else 6)
-        views.setInt(R.id.mr_bg, "setImageAlpha", 255 * (100 - transparency) / 100)
+        views.setInt(R.id.mr_bg, "setImageAlpha", backgroundAlpha(transparency))
         val weatherIntent = open("weather?station=${Uri.encode(station)}", id)
         val radarIntent = open("radar", id)
         views.setOnClickPendingIntent(R.id.mr_root, if (kind == Kind.RADAR) radarIntent else weatherIntent)
         text(R.id.mr_station, if (kind == Kind.RADAR) "Radar HR  ·  $station" else station)
         if (kind == Kind.CLOCK || clockForecast) {
             views.setTextColor(R.id.mr_clock, if (clockForecast) main else accent)
-            views.setTextColor(R.id.mr_date, if (clockForecast) main else muted)
-            if (clockForecast) views.setTextColor(R.id.mr_brand, main)
+            views.setTextColor(R.id.mr_date, if (clockForecast) palette.sky else muted)
+            if (clockForecast) views.setTextColor(R.id.mr_brand, palette.sky)
         }
 
         if (kind.weather) {
@@ -118,7 +112,7 @@ internal class WidgetRenderer(
             val stamp = if (reading != null) timestamp(measured) else ""
             val suffix = if (units == 2 && reading?.temperature != null) "F" else ""
             val value = temp(reading?.temperature) + suffix
-            text(R.id.mr_temp, value, if (clockForecast) main else accent)
+            text(R.id.mr_temp, value, accent)
             views.setContentDescription(R.id.mr_temp, "$value · $source $stamp")
             val (fallback, translated) = condition(reading?.condition.orEmpty(), measured)
             val icon = reading?.symbol?.let { symbolIcon(it) } ?: fallback
@@ -179,13 +173,13 @@ internal class WidgetRenderer(
                             1 -> t("Sutra", if (dayCount == 4) "Tomorrow" else "Tmrw")
                             else -> weekday.format(day).trimEnd('.').replaceFirstChar { it.titlecase(locale) }
                         }
-                        text(days[n], dayLabel + if (useModel) "*" else "", if (outdated) warning else main)
+                        text(days[n], dayLabel + if (useModel) "*" else "", if (outdated) warning else if (n == 0) palette.sky else main)
                         val symbol = range?.symbol
                         forecastIcons[n].bind(views, symbolIcon(symbol), symbolDescription(symbol, en) ?: missing, moving)
                     }
                     val sep = if (dayCount == 4 || kind == Kind.SMALL || kind == Kind.OVERVIEW) " / " else "/"
                     val rangeText = range?.let { "${temp(it.low)}$sep${temp(it.high)}" } ?: "–"
-                    text(ranges[n], rangeText, if (outdated) warning else main)
+                    text(ranges[n], rangeText, if (outdated) warning else if (n == 0) palette.sky else main)
                     views.setContentDescription(ranges[n], if (range == null) missing else "$area · $rangeText")
                 }
             }
@@ -245,6 +239,7 @@ internal class WidgetRenderer(
             text(R.id.mr_radar_stamp, caption, if (attention) warning else muted)
             views.setContentDescription(R.id.mr_radar_stamp, "Radar · $source · $note $stamp")
             if (kind == Kind.RADAR) {
+                views.setImageViewResource(R.id.mr_refresh, palette.refresh)
                 views.setOnClickPendingIntent(R.id.mr_station, weatherIntent)
                 val refresh = Intent(context, RadarProvider::class.java).apply {
                     action = REFRESH

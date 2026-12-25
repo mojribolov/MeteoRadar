@@ -20,7 +20,7 @@ const upsert = (items, node) => [
 
 module.exports = config => {
   const pkg = config.android.package;
-  if (pkg !== 'hr.rasodigital.meteoradar') throw new Error('Adjust native widget packages before renaming applicationId');
+  if (pkg !== 'hr.rasodigital.rasoweather') throw new Error('Adjust native widget packages before renaming applicationId');
   withAndroidManifest(config, c => {
     const app = c.modResults.manifest.application[0];
     app.activity = upsert(app.activity, {

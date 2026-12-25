@@ -27,7 +27,7 @@ import { WeatherView } from './src/ui/WeatherView';
 import { RadarScreen } from './src/ui/RadarScreen';
 import { Locations, Settings } from './src/ui/Options';
 
-const PREFS = 'preferences-v1';
+const PREFS = 'rasoweather.preferences-v1';
 const archive = (globalThis as typeof globalThis & { __MR_ARCHIVE__?: string }).__MR_ARCHIVE__;
 function Shell() {
   const [fonts] = useFonts({
@@ -35,6 +35,9 @@ function Shell() {
     Medium: require('@expo-google-fonts/manrope/600SemiBold/Manrope_600SemiBold.ttf'),
     Strong: require('@expo-google-fonts/manrope/800ExtraBold/Manrope_800ExtraBold.ttf'),
   });
+  useEffect(() => {
+    if (Platform.OS === 'web') document.title = 'Rašo Weather';
+  }, []);
   const [fullRadar, expandRadar] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [forceHours, requestHours] = useState(0);
@@ -60,7 +63,10 @@ function Shell() {
   const st = data?.stations.find((v) => stationKey(v) === p.selected);
   const fav = p.favourites.includes(p.selected);
   const torn = !!data?.failed.length;
-  const update = useCallback((patch: Partial<Preferences>) => setP((old) => ({ ...old, ...patch })), []);
+  const update = useCallback(
+    (patch: Partial<Preferences>) => setP((old) => ({ ...old, ...patch })),
+    [],
+  );
   function star(id: string) {
     update({
       favourites: p.favourites.includes(id)
@@ -121,7 +127,11 @@ function Shell() {
           update({ gps: false });
           return;
         }
-        const nearest = nearestStation(available.stations, pos.coords.latitude, pos.coords.longitude);
+        const nearest = nearestStation(
+          available.stations,
+          pos.coords.latitude,
+          pos.coords.longitude,
+        );
         if (!nearest) {
           setError('far');
           update({ gps: false });
@@ -266,16 +276,27 @@ function Shell() {
   const maxWidth = wide && home ? 1090 : flush ? 820 : 620;
   return (
     <Theme.Provider value={{ p, hr, c, fonts, wide }}>
-      <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: c.card }}>
+      <SafeAreaView
+        edges={['bottom', 'left', 'right']}
+        style={{ flex: 1, backgroundColor: c.card }}
+      >
         <StatusBar style="light" hidden={p.immersive || (tab === 'radar' && fullRadar)} />
         {tab === 'radar' ? (
-          <RadarScreen stations={data?.stations} station={st} back={() => go('weather')} full={fullRadar} expand={expandRadar} />
+          <RadarScreen
+            stations={data?.stations}
+            station={st}
+            back={() => go('weather')}
+            full={fullRadar}
+            expand={expandRadar}
+          />
         ) : (
           <>
             <Toolbar
               tab={tab}
               go={go}
               st={st}
+              choose={choose}
+              stations={data?.stations}
               collapsed={collapsed}
               loading={loading}
               refresh={archive ? undefined : () => void refresh(true)}
@@ -327,7 +348,10 @@ function Shell() {
                 )}
                 {message && (
                   <View
-                    style={[s.row, { backgroundColor: c.warn, padding: 12, borderRadius: flush ? 0 : 9 }]}
+                    style={[
+                      s.row,
+                      { backgroundColor: c.warn, padding: 12, borderRadius: flush ? 0 : 9 },
+                    ]}
                   >
                     <TriangleAlert color={c.accent} size={19} />
                     <T size={13} color={c.accent} style={s.flex}>
@@ -424,11 +448,13 @@ function Shell() {
                     key={id}
                     accessibilityRole="tab"
                     accessibilityState={{ selected: active }}
-                    onPress={() => (active ? scroll.current?.scrollTo({ y: 0, animated: true }) : go(id))}
+                    onPress={() =>
+                      active ? scroll.current?.scrollTo({ y: 0, animated: true }) : go(id)
+                    }
                     style={({ pressed }) => [
                       s.center,
                       s.flex,
-                      { gap: 2, minHeight: 54, opacity: pressed ? 0.6 : 1 },
+                      { gap: 3, minHeight: 57, opacity: pressed ? 0.6 : 1 },
                     ]}
                   >
                     <View
@@ -437,8 +463,8 @@ function Shell() {
                         {
                           borderRadius: 14,
                           backgroundColor: active ? c.raised : 'transparent',
-                          paddingHorizontal: 16,
-                          paddingVertical: 3,
+                          paddingHorizontal: 15,
+                          paddingVertical: 4,
                         },
                       ]}
                     >

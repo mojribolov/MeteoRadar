@@ -50,10 +50,21 @@ function checkVariant(kind, name, count) {
   assert.deepEqual(ids(motion).filter(key => !/_(?:motion|f[1-3])$/.test(key)), ids(steady));
 }
 
+const { expo } = require('../../../app.json');
+assert.equal(expo.scheme, 'rasoweather');
+assert.equal(expo.android.package, 'hr.rasodigital.rasoweather');
+assert.match(read('drawable', 'mr_dark'), /#185180.*#0A1C32/);
+for (const action of ['settings', 'refresh']) {
+  assert.match(read('drawable', 'mr_' + action), /#80DFFF/);
+  assert.match(read('drawable', 'mr_' + action + '_ink'), /#185180/);
+}
 const kinds = ['small', 'clock', 'forecastclock', 'details', 'overview', 'radar'];
 for (const kind of kinds) {
   const name = 'mr_' + kind;
   const provider = read('xml', name);
+  assert.ok(provider.includes('android:configure="' + expo.android.package + '.widgets.WidgetSetup"'));
+  assert.ok(provider.includes('android:widgetFeatures="reconfigurable"'));
+  assert.ok(provider.includes('android:resizeMode="horizontal|vertical"'));
   assert.ok(provider.includes(`android:initialLayout="@layout/${name}"`), name);
   assert.ok(provider.includes(`android:previewLayout="@layout/${name}_preview"`), name);
   assert.ok(provider.includes(`android:previewImage="@drawable/${name}_preview"`), name);
@@ -70,6 +81,7 @@ for (const kind of kinds) {
   }
   if (kind !== 'radar') {
     assert.match(preview, /@drawable\/mr_partly/);
+    assert.match(preview, /#FFD058/);
     assert.match(actual, /@\+id\/mr_icon/);
   }
   assert.match(read('drawable', name + '_preview'), /<vector/);
@@ -77,6 +89,7 @@ for (const kind of kinds) {
   assert.deepEqual(ids(actual), ids(preview), name);
   assert.equal(new Set(ids(actual)).size, ids(actual).length, name);
   if (kind === 'forecastclock') {
+    assert.ok(actual.includes('android:text="' + expo.name + '"'));
     assert.equal((actual.match(/<TextClock /g) || []).length, 2);
     for (const id of ['station', 'icon', 'temp', 'setup', 'clock', 'date']) {
       assert.ok(ids(actual).includes('mr_' + id), id);
@@ -87,6 +100,11 @@ for (const kind of kinds) {
   else assert.doesNotMatch(actual, /<ViewFlipper|android:autoStart/);
   if (daily.includes(kind)) {
     checkVariant(kind, name + '_4', 4);
+    const four = read('layout', name + '_4_preview');
+    assert.deepEqual(ids(four), ids(read('layout', name + '_4')));
+    assert.match(four, /@string\/mr_sample_station/);
+    assert.doesNotMatch(four, /<ViewFlipper|android:autoStart|mr_day4|mr_symbol4|mr_range4/);
+    assert.match(four, /#80DFFF/);
     for (const field of ['day', 'range', 'symbol']) {
       for (let i = 0; i < 7; i++) assert.ok(ids(actual).includes('mr_' + field + i), field + i);
     }

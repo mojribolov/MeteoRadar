@@ -21,23 +21,30 @@ import {
   Star,
   Sun,
   Wind,
+  Gauge,
+  Radar,
+  CloudRain,
+  Clock3,
 } from 'lucide-react-native';
 import { type Station, type Day, forecastCondition, zagrebDate } from '../data';
 import type { Hourly, Hour } from '../data/useHourly';
 import { stationSky, windFrom } from '../data/stationInfo';
-import { condition, formatTime, temp, wind } from '../preferences';
+import { condition, formatTime, temp, wind, num } from '../preferences';
 import { T, gold, marine, styles as s, useUI } from './theme';
 import { Sky, WeatherIcon } from './Sky';
 import { ShareReading } from './Toolbar';
 
 const ice = '#c3e3f3';
 const white = '#ffffff';
+type HourMode = 'all' | 'rain' | 'wind';
 function HourCard({
+  mode,
   hour,
   active,
   choose,
   width,
 }: {
+  mode: HourMode;
   hour: Hour;
   active: boolean;
   choose: () => void;
@@ -52,14 +59,22 @@ function HourCard({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: active }}
-      accessibilityLabel={[formatTime(hour.at), temp(hour.temp, p), label, probability]
+      accessibilityLabel={[
+        formatTime(hour.at),
+        temp(hour.temp, p),
+        label,
+        probability,
+        hour.direction
+          ? (hr ? 'Vjetar ' : 'Wind ') + windFrom(hour.direction, hr).label
+          : undefined,
+      ]
         .filter(Boolean)
         .join(' · ')}
       onPress={choose}
       style={({ pressed }) => [
         s.center,
         {
-          gap: 6,
+          gap: 4,
           width,
           paddingTop: 10,
           paddingBottom: 11,
@@ -72,43 +87,113 @@ function HourCard({
       <T size={14} color={active ? gold : white} regular>
         {clock}
       </T>
-      <T size={24} color={white} regular style={{ letterSpacing: -0.9 }}>
-        {temp(hour.temp, p)}
-      </T>
-      <View style={[s.center, { width: 64 }]}>
-        <WeatherIcon code={hour.code} night={hour.night} size={43} />
-        {angle != null && (
+      {mode === 'rain' ? (
+        <>
           <View
             style={{
-              position: 'absolute',
-              right: 0,
-              bottom: 0,
-              transform: [{ rotate: `${angle + 135}deg` }],
+              height: 52,
+              width: 21,
+              backgroundColor: '#ffffff14',
+              borderRadius: 6,
+              overflow: 'hidden',
+              justifyContent: 'flex-end',
             }}
           >
-            <Navigation color={ice} fill="#87c7e4" strokeWidth={1.35} size={12} />
+            {hour.probability != null ? (
+              <View
+                style={{
+                  height: (52 * hour.probability) / 100,
+                  backgroundColor: '#66d9ff',
+                  borderRadius: 5,
+                }}
+              />
+            ) : (
+              <T color={ice} size={15} style={{ alignSelf: 'center', marginBottom: 15 }}>
+                –
+              </T>
+            )}
           </View>
-        )}
-      </View>
-      <View style={[s.row, { gap: 4 }]}>
-        <Droplet color="#91d8ff" size={14} strokeWidth={1.8} />
-        <T regular size={13} color={white}>
-          {probability}
-        </T>
-      </View>
+          <T size={14} color={white}>
+            {probability}
+          </T>
+        </>
+      ) : mode === 'wind' ? (
+        <>
+          <View
+            style={[
+              s.center,
+              {
+                width: 49,
+                height: 49,
+                borderWidth: 1,
+                borderRadius: 26,
+                borderColor: '#9acbf45c',
+                backgroundColor: '#173551',
+              },
+            ]}
+          >
+            {angle != null ? (
+              <View style={{ transform: [{ rotate: `${angle + 135}deg` }] }}>
+                <Navigation color="#80dfff" fill="#80dfff" size={23} />
+              </View>
+            ) : (
+              <T color={ice}>{hour.direction === 'C' ? '○' : '–'}</T>
+            )}
+          </View>
+          <T size={14} color={white}>
+            {windFrom(hour.direction, hr).label}
+          </T>
+        </>
+      ) : (
+        <>
+          <T size={21} color={white} regular style={{ letterSpacing: -0.9 }}>
+            {temp(hour.temp, p)}
+          </T>
+          <View style={[s.center, { width: 64 }]}>
+            <WeatherIcon code={hour.code} night={hour.night} size={43} />
+            {angle != null && (
+              <View
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  bottom: 0,
+                  transform: [{ rotate: `${angle + 135}deg` }],
+                }}
+              >
+                <Navigation color={ice} fill="#87c7e4" strokeWidth={1.35} size={12} />
+              </View>
+            )}
+          </View>
+          <View style={[s.row, { gap: 4 }]}>
+            <Droplet color="#91d8ff" size={14} strokeWidth={1.8} />
+            <T regular size={13} color={white}>
+              {probability}
+            </T>
+          </View>
+        </>
+      )}
     </Pressable>
   );
 }
-function Hours({ st, hourly, sun }: { st: Station; hourly: Hourly; sun?: ReturnType<typeof stationSky> }) {
+function Hours({
+  st,
+  hourly,
+  sun,
+}: {
+  st: Station;
+  hourly: Hourly;
+  sun?: ReturnType<typeof stationSky>;
+}) {
   const { hr, p } = useUI();
   const { hours, place, issued, loading, stale, failed } = hourly;
+  const [mode, setMode] = useState<HourMode>('all');
   const [picked, pick] = useState<number>();
   const [start, scroll] = useState(0);
   const { width: screenWidth, fontScale } = useWindowDimensions();
   const [width, measure] = useState(Math.min(510, screenWidth));
   const list = useRef<ScrollView>(null);
 
-  const cell = Math.max(74 * fontScale, Math.min(width / 4.55, 94 * fontScale));
+  const cell = Math.max(69 * fontScale, Math.min(width / 5.2, 94 * fontScale));
   const index = Math.min(hours.length - 1, Math.max(0, Math.floor((start + cell * 0.4) / cell)));
   const active = hours.find((h) => h.at === picked);
   const shown = hours[index]?.at ?? Date.now();
@@ -123,16 +208,18 @@ function Hours({ st, hourly, sun }: { st: Station; hourly: Hourly; sun?: ReturnT
       hours.map((h) => (
         <HourCard
           hour={h}
+          mode={mode}
           key={h.at}
           width={cell}
           active={h.at === picked}
           choose={() => pick(h.at === picked ? undefined : h.at)}
         />
       )),
-    [hours, picked, cell],
+    [hours, picked, cell, mode],
   );
   if (st.eu) return null;
-  const arrows = Platform.OS === 'web' && width > 360 && fontScale <= 1.2 && hours.length * cell > width;
+  const arrows =
+    Platform.OS === 'web' && width > 360 && fontScale <= 1.2 && hours.length * cell > width;
   function arrow(forward: boolean) {
     const Icon = forward ? ChevronRight : ChevronLeft;
     const disabled = forward ? start + width >= hours.length * cell - 2 : start <= 1;
@@ -157,6 +244,64 @@ function Hours({ st, hourly, sun }: { st: Station; hourly: Hourly; sun?: ReturnT
   }
   return (
     <View style={{ marginTop: 8 }} onLayout={(e) => measure(e.nativeEvent.layout.width)}>
+      {hours.length > 0 && (
+        <View
+          style={[
+            s.row,
+            {
+              gap: 3,
+              marginHorizontal: 12,
+              padding: 3,
+              borderRadius: 24,
+              backgroundColor: '#091627',
+            },
+          ]}
+        >
+          {(
+            [
+              ['all', hr ? 'Po satima' : 'Hourly', Clock3],
+              ['rain', hr ? 'Oborine' : 'Rain', CloudRain],
+              ['wind', hr ? 'Vjetar' : 'Wind', Wind],
+            ] as const
+          ).map(([id, title, Icon]) => (
+            <Pressable
+              key={id}
+              accessibilityRole="button"
+              accessibilityLabel={title}
+              accessibilityState={{ selected: mode === id }}
+              onPress={() => {
+                setMode(id);
+                pick(undefined);
+              }}
+              style={({ pressed }) => [
+                s.row,
+                s.flex,
+                {
+                  gap: 5,
+                  justifyContent: 'center',
+                  height: 38,
+                  borderRadius: 21,
+                  opacity: pressed ? 0.7 : 1,
+                  backgroundColor: mode === id ? '#23537b' : 'transparent',
+                },
+              ]}
+            >
+              <Icon color={mode === id ? '#8ce9ff' : ice} size={16} />
+              <T
+                size={12}
+                color={mode === id ? white : ice}
+                bold={mode === id}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.2}
+                style={{ flexShrink: 1 }}
+              >
+                {title}
+              </T>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <View
         style={[
           s.between,
@@ -166,13 +311,13 @@ function Hours({ st, hourly, sun }: { st: Station; hourly: Hourly; sun?: ReturnT
             paddingVertical: 2,
             gap: 3,
             borderBottomWidth: 1,
-            borderBottomColor: '#b9e6f872',
+            borderBottomColor: '#b9e6f82b',
             flexWrap: 'wrap',
           },
         ]}
       >
         <T color={white} size={13}>
-          {hr ? 'Po satima' : 'Hourly'} · {day.toLowerCase()}
+          {day}
         </T>
         <View style={[s.row, { gap: 2 }]}>
           {arrows && arrow(false)}
@@ -204,6 +349,22 @@ function Hours({ st, hourly, sun }: { st: Station; hourly: Hourly; sun?: ReturnT
           >
             {cells}
           </ScrollView>
+          {mode !== 'all' && (
+            <T
+              testID="hourly-explanation"
+              size={12}
+              color={ice}
+              style={{ marginHorizontal: 16, marginBottom: 10 }}
+            >
+              {mode === 'rain'
+                ? hr
+                  ? 'Vjerojatnost oborine po satu · DHMZ'
+                  : 'Hourly precipitation probability · DHMZ'
+                : hr
+                  ? 'Oznaka pokazuje odakle vjetar puše, strelica kamo puše.'
+                  : 'The label shows where the wind comes from. The arrow shows where it blows.'}
+            </T>
+          )}
           {active && (
             <View
               style={{
@@ -211,7 +372,7 @@ function Hours({ st, hourly, sun }: { st: Station; hourly: Hourly; sun?: ReturnT
                 marginHorizontal: 13,
                 marginBottom: 8,
                 backgroundColor: '#001f3477',
-                borderRadius: 9,
+                borderRadius: 16,
                 gap: 5,
               }}
             >
@@ -299,8 +460,10 @@ export function Overview({
   const { hr, p, wide } = useUI();
   const { width, fontScale } = useWindowDimensions();
   const tiny = width < 360 || fontScale > 1.18;
-  const skyAtReading = sun && zagrebDate(st.at) === zagrebDate() ? sun : stationSky(st, zagrebDate(st.at));
-  const night = !!skyAtReading && (st.at < skyAtReading.sunrise || st.at > skyAtReading.sunset);
+  const skyAtReading =
+    sun && zagrebDate(st.at) === zagrebDate() ? sun : stationSky(st, zagrebDate(st.at));
+  const night =
+    st.night ?? (!!skyAtReading && (st.at < skyAtReading.sunrise || st.at > skyAtReading.sunset));
   const place = /^(Zagreb|Split|Dubrovnik|Rijeka|Zadar|Pula|Osijek|Vukovar)-/.test(st.name)
     ? st.name.split('-')[0]
     : st.name;
@@ -311,149 +474,196 @@ export function Overview({
     <View
       style={{
         overflow: 'hidden',
-        borderRadius: wide ? 10 : 0,
-        backgroundColor: '#10314b',
+        borderRadius: wide ? 20 : 0,
+        backgroundColor: marine,
         paddingBottom: 13,
       }}
     >
-      <Sky desc={st.condition} night={night} />
-      <View style={{ paddingTop: 13, paddingHorizontal: 15 }}>
-        <View style={s.between}>
-          <T color={ice} size={13} regular style={{ flex: 1 }}>
-            {today?.region && today.region !== place ? today.region + ' · ' : ''}
-            {st.eu ? (hr ? 'Europa' : 'Europe') : hr ? 'Hrvatska' : 'Croatia'}
-          </T>
-          <T color={st.stale ? gold : ice} size={12}>
-            {st.stale ? (hr ? 'Zastarjelo' : 'Outdated') : hr ? 'Mjerenje' : 'Measured'} ·{' '}
-            {formatTime(st.at)}
-          </T>
-        </View>
-        <View style={[s.between, { gap: 2, marginVertical: 2 }]}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={search}
-            style={[s.row, s.flex, { gap: 6, minHeight: 45 }]}
-          >
-            {p.gps ? <Navigation size={19} color={white} /> : <MapPin size={20} color={white} />}
-            <T
-              size={tiny ? 22 : 25}
-              color={white}
-              numberOfLines={1}
-              style={{ flexShrink: 1, letterSpacing: -0.6 }}
+      <View>
+        <Sky desc={st.condition} night={night} />
+        <View style={{ paddingHorizontal: 18, paddingTop: 6, paddingBottom: 16 }}>
+          <View style={[s.between, { gap: 2 }]}>
+            <Pressable
+              onPress={search}
+              accessibilityRole="button"
+              style={[s.row, s.flex, { gap: 7, minHeight: 44 }]}
             >
-              {place}
-            </T>
-            <ChevronDown size={17} color={ice} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              fav
-                ? hr
-                  ? 'Ukloni iz omiljenih'
-                  : 'Remove favourite'
-                : hr
-                  ? 'Dodaj u omiljene'
-                  : 'Add favourite'
-            }
-            onPress={star}
-            style={s.action}
-          >
-            <Star size={21} color={fav ? gold : white} fill={fav ? gold : 'none'} />
-          </Pressable>
-          {!!refresh && (
+              {p.gps ? (
+                <Navigation color="#80dfff" size={20} fill="#80dfff" />
+              ) : (
+                <MapPin color="#80dfff" size={21} />
+              )}
+              <T
+                color={white}
+                bold
+                size={tiny ? 22 : 26}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{ letterSpacing: -0.75, flexShrink: 1 }}
+              >
+                {place}
+              </T>
+              <ChevronDown size={18} color={ice} />
+            </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={hr ? 'Osvježi' : 'Refresh'}
-              disabled={pending}
-              onPress={refresh}
-              style={[s.action, { marginRight: -9 }]}
+              onPress={star}
+              style={s.action}
+              accessibilityLabel={
+                fav
+                  ? hr
+                    ? 'Ukloni iz omiljenih'
+                    : 'Remove favourite'
+                  : hr
+                    ? 'Dodaj u omiljene'
+                    : 'Add favourite'
+              }
             >
-              {pending ? <ActivityIndicator color={ice} /> : <RefreshCw color={white} size={19} />}
+              <Star size={21} color={fav ? gold : white} fill={fav ? gold : 'none'} />
             </Pressable>
-          )}
-        </View>
-        <View style={[s.between, { marginBottom: 11 }]}>
-          <View style={{ flex: 1.55 }}>
-            <View style={[s.row, { gap: 10 }]}>
+            {!!refresh && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={hr ? 'Osvježi' : 'Refresh'}
+                disabled={pending}
+                onPress={refresh}
+                style={[s.action, { marginRight: -9 }]}
+              >
+                {pending ? (
+                  <ActivityIndicator color={ice} />
+                ) : (
+                  <RefreshCw color={white} size={19} />
+                )}
+              </Pressable>
+            )}
+          </View>
+          <T color={ice} size={12}>
+            {p.gps ? (hr ? 'Najbliža postaja' : 'Nearest station') : hr ? 'Postaja' : 'Station'} ·{' '}
+            {st.name}
+          </T>
+          <View style={[s.between, { minHeight: 122, marginTop: 4, gap: 5 }]}>
+            <View style={{ flex: 1, gap: 0 }}>
               <T
-                size={(tiny ? 57 : 67) * Math.min(1, 4.1 / value.length)}
-                maxFontSizeMultiplier={1.2}
-                regular
                 color={white}
+                regular
+                size={(tiny ? 70 : 82) * Math.min(1, 4.25 / value.length)}
+                maxFontSizeMultiplier={1.12}
                 adjustsFontSizeToFit
                 numberOfLines={1}
-                style={{
-                  letterSpacing: -3.3,
-                  flexShrink: 1,
-                  lineHeight: tiny ? 72 : 81,
-                  includeFontPadding: false,
-                }}
+                style={{ letterSpacing: -3.5, includeFontPadding: false }}
               >
                 {value}
               </T>
-              {!!st.condition && <WeatherIcon desc={st.condition} night={night} size={tiny ? 52 : 67} />}
-            </View>
-            <T size={tiny ? 15 : 17} color={white}>
-              {condition(st.condition, p.lang)}
-            </T>
-          </View>
-          <View style={{ gap: 6, alignItems: 'flex-end', maxWidth: '41%' }}>
-            <View style={[s.row, { gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }]}>
-              <Wind color={ice} size={21} />
-              <T color={white} regular size={tiny ? 18 : 22}>
-                {wind(st.wind, p)}{' '}
-                <T color={white} size={13}>
-                  {p.speed}
-                </T>
+              <T size={tiny ? 16 : 19} color={white} style={{ marginTop: -5, letterSpacing: -0.3 }}>
+                {condition(st.condition, p.lang)}
               </T>
             </View>
-            <T color={ice} regular size={13}>
-              {dir}
-              {st.humidity != null ? '  ·  ' + (hr ? 'Vlaga ' : 'Humidity ') + st.humidity + '%' : ''}
-            </T>
+            {!!st.condition && (
+              <View style={{ marginRight: tiny ? 0 : 8 }}>
+                <WeatherIcon desc={st.condition} night={night} size={tiny ? 103 : 132} />
+              </View>
+            )}
+          </View>
+          <View style={[s.between, { marginTop: 11, flexWrap: 'wrap' }]}>
+            <View style={{ flexGrow: 1, gap: 2 }}>
+              <T size={12} color={st.stale ? gold : '#f2faff'}>
+                {st.stale ? (hr ? 'Zastarjelo' : 'Outdated') : hr ? 'Mjerenje' : 'Measured'} ·{' '}
+                {formatTime(st.at)}
+              </T>
+              <T size={11} color={ice}>
+                {hr ? 'Izvor' : 'Source'}: DHMZ · {p.unit}
+              </T>
+            </View>
+            <Pressable
+              onPress={radar}
+              accessibilityRole="button"
+              accessibilityLabel={hr ? 'Pokreni animirani radar' : 'Play animated radar'}
+              style={({ pressed }) => [
+                s.row,
+                {
+                  backgroundColor: pressed ? '#b8e3ff' : gold,
+                  borderRadius: 24,
+                  gap: 7,
+                  paddingHorizontal: tiny ? 12 : 15,
+                  minHeight: 44,
+                },
+              ]}
+            >
+              <Radar color={marine} size={20} strokeWidth={2.2} />
+              <T color={marine} size={14} bold>
+                {tiny ? 'Radar' : hr ? 'Radar oborina' : 'Rain radar'}
+              </T>
+              <Play size={13} fill={marine} color={marine} />
+            </Pressable>
           </View>
         </View>
-        <View style={[s.between, { gap: 9, flexWrap: 'wrap', marginTop: 2 }]}>
-          <View style={{ flex: 1, gap: 3, minWidth: 106 }}>
-            <T color={ice} size={12}>
-              {p.gps ? (hr ? 'Najbliža postaja' : 'Nearest station') : hr ? 'Postaja' : 'Station'} ·{' '}
-              {st.name}
-            </T>
-            <T color={ice} regular size={12}>
-              Izvor: DHMZ · {p.unit}
-            </T>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={hr ? 'Pokreni animirani radar' : 'Play animated radar'}
-            onPress={radar}
-            style={({ pressed }) => [
-              s.row,
+      </View>
+      <View
+        style={[
+          s.row,
+          {
+            paddingHorizontal: 10,
+            gap: 0,
+            marginHorizontal: 12,
+            paddingVertical: 13,
+            backgroundColor: '#16324c',
+            borderRadius: 16,
+          },
+        ]}
+      >
+        {[
+          {
+            icon: Wind,
+            label: (hr ? 'Vjetar' : 'Wind') + (dir === '–' ? '' : ' · ' + dir),
+            value: st.wind == null ? '–' : wind(st.wind, p) + ' ' + p.speed,
+          },
+          {
+            icon: Droplet,
+            label: hr ? 'Vlaga' : 'Humidity',
+            value: st.humidity == null ? '–' : st.humidity + ' %',
+          },
+          {
+            icon: Gauge,
+            label: st.pressureAtStation
+              ? hr
+                ? 'Na postaji'
+                : 'At station'
+              : hr
+                ? 'Tlak'
+                : 'Pressure',
+            value: st.pressure == null ? '–' : num(st.pressure, p.lang, 0) + ' hPa',
+          },
+        ].map(({ icon: Icon, label, value }, i) => (
+          <View
+            key={i}
+            style={[
+              s.center,
               {
-                gap: 10,
-                padding: 3,
-                paddingLeft: 13,
-                backgroundColor: pressed ? '#bee3f4' : '#fff',
-                borderRadius: 25,
-                borderTopLeftRadius: 10,
-                borderBottomLeftRadius: 10,
+                gap: 4,
+                paddingHorizontal: 2,
+                flex: i === 1 ? 0.83 : 1,
+                borderLeftWidth: i ? 1 : 0,
+                borderLeftColor: '#ffffff23',
               },
             ]}
           >
-            <View>
-              <T size={14} color={marine} bold>
-                {hr ? 'Radar oborina' : 'Rain radar'}
-              </T>
-              <T size={11} color="#3e657a">
-                {hr ? 'Karta · DHMZ GIF' : 'Map · DHMZ GIF'}
+            <View style={[s.row, { gap: 4 }]}>
+              <Icon size={15} color="#80dfff" />
+              <T size={11} color={ice} numberOfLines={1} style={{ flexShrink: 1 }}>
+                {label}
               </T>
             </View>
-            <View style={[s.center, { borderRadius: 23, width: 40, height: 40, backgroundColor: marine }]}>
-              <Play size={22} fill={gold} color={gold} style={{ marginLeft: 2 }} />
-            </View>
-          </Pressable>
-        </View>
+            <T
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.16}
+              size={tiny ? 12 : 14}
+              color={white}
+            >
+              {value}
+            </T>
+          </View>
+        ))}
       </View>
       <Hours st={st} hourly={hourly} sun={sun} />
       {!!today && (
@@ -463,12 +673,12 @@ export function Overview({
             {
               gap: 5,
               marginTop: 4,
-              marginHorizontal: 10,
+              marginHorizontal: 12,
               paddingLeft: 10,
               paddingRight: 3,
               paddingVertical: 9,
-              backgroundColor: '#085678',
-              borderRadius: 9,
+              backgroundColor: '#173551',
+              borderRadius: 16,
             },
           ]}
         >

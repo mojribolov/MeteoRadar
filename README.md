@@ -81,7 +81,13 @@ Dana 25. prosinca 2026. prošlo je svih 48 testova, provjera TypeScripta i izvoz
 
 Na webu su provjereni ručni odabir Pule, simulirana lokacija kod Zagreba, oba jezika, omiljene postaje, jedinice, satne kartice i sedmodnevna prognoza. Ispitani su i prekid veze, ponovno učitavanje bez mreže, povratak na posljednju snimku te pomicanje i zumiranje s dva prsta. U arhivskom HTML-u bez mreže provjeren je i prijelaz između dvije omiljene postaje nakon ponovnog otvaranja te pauziranje i nastavak GIF-a.
 
-Za Android su provjereni generirani rasporedi i kadrovi animacije svih šest widgeta. Testni APK za ARM64 i x86_64 ima verziju 8, testni potpis v2 i 28 nativnih biblioteka s poravnanjem za stranice od 16 kB. Provjere obuhvaćaju i ugrađenu kartu, aktivnosti, dozvole i registraciju widgeta. Izgradnja podržava Android od verzije 7.0 (API 24). [Plan provjere na uređaju](ROADMAP.md) uključuje HyperOS.
+Za Android su provjereni generirani rasporedi i kadrovi animacije svih šest widgeta. Testni APK za ARM64 i x86_64 ima verziju 8, testni potpis v2 i 28 nativnih biblioteka s poravnanjem za stranice od 16 kB. Provjere obuhvaćaju i ugrađenu kartu, aktivnosti, dozvole i registraciju widgeta. Najstarija podržana verzija je Android 7.0 (API 24).
+
+APK je instaliran na emulatoru Androida 9 (x86_64) i otvoren bez poslužitelja Metro. Android je registrirao svih šest widgeta. Poveznica `rasoweather://weather?station=Rijeka` otvorila je Rijeku. Pri prvom pokretanju bez veze s izvorom aplikacija je ponudila ponovni pokušaj i promjenu postaje, bez izmišljenih mjerenja.
+
+U testnom Androidovu pokretaču provjerene su sličice svih šest vrsta widgeta i mogućnost vodoravnog i okomitog rastezanja. Nakon odbijanja dozvole za lokaciju postaje su odabrane ručno. Dvije kopije widgeta **Sat i prognoza 4×3** istodobno su prikazivale Bednju s četiri dana i Bjelovar sa sedam dana. Sat se ažurirao, a vrijednosti bez podataka bile su označene crticama i porukom „Nedostupno”. Dodir widgeta za Bjelovar pokrenuo je poveznicu `rasoweather://weather?station=Bjelovar`. Naziv dana uz datum prati jezik Androida, a tekst prognoze prati odabrani jezik widgeta.
+
+Emulator nije imao pristup izvorima pa je dohvat stvarnih podataka provjeren u pregledniku i zasebnim testovima. Na fizičkom uređaju s HyperOS-om preostaju [provjere za Xiaomi](ROADMAP.md).
 
 ## Provjera testne verzije 0.7.0
 

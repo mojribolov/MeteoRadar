@@ -90,7 +90,8 @@ let playing = false,
   paused = false;
 let request: AbortController | undefined, discovery: AbortController | undefined;
 let tick: number | undefined, debounce: number | undefined;
-let lastCheck = 0;
+let lastCheck = 0,
+  lastRadarCheck = 0;
 function notice() {
   const view = el('notice');
   const msg =
@@ -127,6 +128,15 @@ function notice() {
 }
 function timeLabel() {
   const f = rendered ?? frames[selected];
+  const latest = scans[scans.length - 1];
+  const available = latest && Date.now() - latest.at <= 24 * hour;
+  const current = available && Date.now() - latest.at <= 45 * minute;
+  el('recentLabel').textContent = current ? t('Sada', 'Now') : 'Radar';
+  el('recentTime').textContent = available ? when(latest.at) : '';
+  el('recentTime').hidden = !available;
+  const atLatest = !!available && period === 'recent' && f === latest && !frameFailed;
+  btn('recent').setAttribute('aria-pressed', String(atLatest));
+  btn('recent').classList.toggle('old', !!available && !current);
   el('clock').textContent = f ? when(f.at) : '--:--';
   el('date').textContent = f ? day(f.at) : '';
   const source = product(f);
@@ -186,11 +196,10 @@ function timeLabel() {
   }
 }
 function tabs() {
-  const bar = el('periods');
+  const bar = el('periodOptions');
   bar.textContent = '';
   for (const { id, title } of [
     { id: 'history', title: '−24 h' },
-    { id: 'recent', title: t('Sada', 'Now') },
     ...periods(prediction, Date.now(), hr),
   ]) {
     const option = document.createElement('button');
@@ -218,9 +227,10 @@ function tabs() {
 }
 function rebuild(keep?: Frame) {
   const list = buildFrames(period, step, scans, prediction, satellites, Date.now());
-  const same = keep ? list.findIndex((f) => f.at === keep.at && product(f) === product(keep)) : -1;
-  frames = list;
-  const radar = frames.filter((f) => product(f) === 'radar').length;
+  const radar = list.filter((f) => product(f) === 'radar').length;
+  // Never substitute the next model hour when returning to missing observations.
+  frames = period === 'recent' && !radar ? [] : list;
+  const same = keep ? frames.findIndex((f) => f.at === keep.at && product(f) === product(keep)) : -1;
   selected =
     same >= 0 ? same : period === 'satellite' ? Math.max(0, frames.length - 1) : Math.max(0, radar - 1);
   if (frames.length < 2) play(false);
@@ -234,23 +244,21 @@ function changePeriod(value: string) {
   discovery?.abort();
   discovery = undefined;
   discovering = false;
-  const old = period;
   period = value;
   const reindex =
     value === 'satellite' ||
     value === 'history' ||
-    (value === 'recent' && (old !== 'recent' || !scans.length));
-  if (value === 'history' || value === 'satellite') {
-    if (value === 'satellite') satellites = [];
-    else scans = [];
-  }
+    (value === 'recent' && (!scans.length || Date.now() - lastRadarCheck >= 5 * minute));
+  if (value === 'satellite') satellites = [];
+  // Keep the most recent validated OPERA scans if the history request is interrupted.
+  if (value === 'history') hide();
   indexFailed = false;
   frameFailed = false;
   rebuild();
   notice();
   if (value === 'recent' && modelError) void modelCatalog(true);
+  if (!reindex || value === 'recent') void load();
   if (reindex) void refresh(true);
-  else void load();
 }
 function track() {
   const end = frames.length - 1;
@@ -260,6 +268,10 @@ function track() {
   slider.max = String(Math.max(0, end));
   slider.value = String(selected);
   const boundary = frames.findIndex((f) => product(f) === 'forecast');
+  const latest = scans.length ? frames.indexOf(scans[scans.length - 1]) : -1;
+  const marker = el('lastScan');
+  marker.hidden = latest < 0 || end < 1;
+  if (!marker.hidden) marker.style.left = (100 * latest) / end + '%';
   slider.style.setProperty(
     '--split',
     (boundary < 0 ? 100 : Math.max(0, (100 * (boundary - 0.5)) / Math.max(end, 1))) + '%',
@@ -440,6 +452,7 @@ async function refresh(force = false) {
       const fresh = await observations(controller.signal, Date.now(), period === 'history');
       if (controller !== discovery) return;
       scans = fresh;
+      lastRadarCheck = Date.now();
       cache.keep(fresh);
     }
     const previous = frames[selected];
@@ -504,7 +517,8 @@ control('in', t('Povećaj kartu', 'Zoom in'), () => map.zoomIn());
 control('out', t('Smanji kartu', 'Zoom out'), () => map.zoomOut());
 control('center', t('Vrati na postaju', 'Recenter'), () => map.setView(start, zoom));
 control('layers', t('Slojevi i legenda', 'Layers and legend'), () => showInfo(el('info').hidden));
-control('refresh', t('Najnovija snimka', 'Latest scan'), () => {
+control('recent', t('Zadnje mjerenje', 'Latest observation'), () => changePeriod('recent'));
+control('refresh', t('Osvježi prikaz', 'Refresh view'), () => {
   play(false);
   retryMap(missingMap);
   if (period === 'recent' || period === 'history') void modelCatalog(true);
@@ -552,17 +566,17 @@ el('dark').textContent = t('Tamna', 'Dark');
 el('mapFallback').textContent = t('Satelitska podloga nije dostupna', 'Satellite basemap unavailable');
 el('satLabel').textContent = t('Meteosat · svaka 3 sata', 'Meteosat · every 3 hours');
 el('about').textContent = t(
-  'Vrijeme za Zagreb. Plava crta označava mjerenja, žuta prognozu. Oznake DHMZ-a prikazuju vrijeme postaje ili prognozu za mjesto u odabranom satu. ' +
+  'Vrijeme za Zagreb. Plava crta označava mjerenja, žuta prognozu. Trokut iznad trake pokazuje zadnje radarsko mjerenje. Dodirni tipku s tim vremenom za povratak. Oznake DHMZ-a prikazuju vrijeme postaje ili prognozu za mjesto u odabranom satu. ' +
     MR_SATELLITE.hr +
     ' Snimke naoblake potraži na zasebnoj traci Meteosata.',
-  'Zagreb time. Blue marks observations, yellow shows forecasts. DHMZ labels show station readings with their own time or a town forecast at the selected hour. ' +
+  'Zagreb time. Blue marks observations, yellow shows forecasts. The triangle above the slider marks the latest radar observation. Tap the button with that time to return. DHMZ labels show station readings with their own time or a town forecast at the selected hour. ' +
     MR_SATELLITE.en +
     ' Cloud imagery is on the separate Meteosat timeline.',
 );
 el('missing').textContent = t('Bez radarskog podatka', 'No radar data');
 el('changes').textContent = t(
-  'MeteoRadar · reprojekcija, izrez i bojenje',
-  'MeteoRadar · reprojected, cropped and colorized',
+  'Rašo Weather · reprojekcija, izrez i bojenje',
+  'Rašo Weather · reprojected, cropped and colorized',
 );
 el('libraries').textContent = t('Licence biblioteka', 'Library licences');
 el('credits').textContent = MR_LICENSES;

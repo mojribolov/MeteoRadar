@@ -162,7 +162,7 @@ async function offline(browser) {
   const page = await browser.newPage({ viewport: { width: 320, height: 660 } });
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.route('https://**', (route) => route.abort());
+  await page.route(/^https:/, (route) => route.abort());
   await page.goto('http://127.0.0.1:' + server.address().port + '/Pula');
   // Simulate unavailable imagery. A fallback must not overwrite the user's preference.
   await page.locator('#map[data-basemap="standard"]').waitFor();

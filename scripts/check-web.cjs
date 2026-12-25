@@ -25,12 +25,18 @@ async function main() {
     await text('Vjerojatnost oborine');
     await text('DHMZ · prognoza ažurirana');
     await hourly.first().click();
+    await button('Oborine');
+    await text('Vjerojatnost oborine po satu');
+    await button('Vjetar');
+    await text('Oznaka pokazuje odakle');
+    await button('Po satima');
+    assert.equal(await page.getByTestId('hourly-explanation').count(), 0);
     await button('Sljedeći sati');
     await button('Prethodni sati');
     await button('Izbornik');
     await button('Zatvori');
     console.log('Hourly forecast, scrolling and menu passed');
-    await page.getByText('Danas', { exact: true }).click();
+    await page.getByTestId('forecast-day-0').click();
     await text('Zagreb · DHMZ');
     assert.equal(await page.locator('[data-testid^="forecast-day-"]').count(), 7);
     await page.getByTestId('forecast-day-6').click();
@@ -48,6 +54,9 @@ async function main() {
     await page.getByText('Pula-aerodrom', { exact: true }).click();
     await text('Postaja · Pula-aerodrom');
     await button('Dodaj u omiljene');
+    await button('Izbornik');
+    assert.ok((await page.getByTestId('quick-Pula-aerodrom').innerText()).includes('Pula-aerodrom'));
+    await button('Zatvori');
     await tab('Postavke');
     await button('Tamno');
     await button('°F');
@@ -68,6 +77,16 @@ async function main() {
     };
     const latest = await sample();
     await map.getByRole('button', { name: 'Tomorrow', exact: true }).waitFor();
+    const current = map.getByRole('button', { name: 'Latest observation', exact: true });
+    const backToRadar = async () => {
+      await current.click();
+      await map.locator('#rain[data-product="radar"]').waitFor();
+      assert.equal(await current.getAttribute('aria-pressed'), 'true');
+      assert.equal(await map.locator('#recentTime').innerText(), await map.locator('#clock').innerText());
+      assert.ok((await sample()) >= latest);
+      assert.equal(await map.locator('#play').getAttribute('aria-label'), 'Play animation');
+      assert.ok(await map.locator('#lastScan').isVisible());
+    };
     assert.equal(await rain.getAttribute('data-product'), 'radar');
     await map.locator('#long').click();
     const half = +(await map.locator('#time').getAttribute('max'));
@@ -124,9 +143,13 @@ async function main() {
     await map.getByRole('button', { name: 'Tomorrow', exact: true }).click();
     await model.waitFor();
     assert.ok(Number(await model.getAttribute('data-time')) > latest);
+    assert.ok(!(await map.locator('#lastScan').isVisible()));
+    await backToRadar();
     await map.locator('#satellite').click();
     await map.locator('#rain[data-product="satellite"]').waitFor();
     assert.equal(await map.locator('#legend').isVisible(), false);
+    assert.ok(!(await map.locator('#lastScan').isVisible()));
+    await backToRadar();
     await map.locator('[data-period=history]').click();
     await rain.waitFor();
     assert.ok(+(await map.locator('#time').getAttribute('max')) > 9);
@@ -141,6 +164,9 @@ async function main() {
       assert.equal(await map.locator('#percent').textContent(), '70%');
     }
     console.log('Basemap changes preserve location, history timestamp and opacity');
+    await backToRadar();
+    assert.equal(await map.locator('#percent').textContent(), '70%');
+    console.log('Single tap returns to the latest observation from forecast, satellite and history');
     console.log('15 and 30 min steps, forecasts, layers, history, satellite and street map passed');
     await button('DHMZ GIF');
     await button('Pause animation');
